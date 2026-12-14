@@ -9,7 +9,7 @@ the repository; see [Release Management](./release-management.md#owner-only-sett
 
 | Workflow | File | Trigger | Purpose |
 | --- | --- | --- | --- |
-| `CI` | `.github/workflows/ci.yml` | `push`, `pull_request` | Lint, format check, typecheck, tests, coverage, build, and release tooling tests. |
+| `CI` | `.github/workflows/ci.yml` | `push` to `main`/`develop`, `pull_request` | Lint, format check, typecheck, tests, coverage, build, and release tooling tests. |
 | `Validate PR title` | `.github/workflows/pr-title.yml` | `pull_request` types `opened`, `reopened`, `edited`, `synchronized` | Enforce the Conventional Commits title grammar on `develop` pull requests. |
 | `Release bootstrap check` | `.github/workflows/release-bootstrap.yml` | `pull_request` types `opened`, `reopened`, `edited`, `synchronized` | Fail closed when a bootstrap pin coexists with its component tag. |
 | `Release` | `.github/workflows/release-please.yml` | `push` to `main`, `workflow_dispatch` on `main` | Run Release Please in manifest mode. |
