@@ -18,6 +18,7 @@ jobs:
       - run: npm ci
       - run: npm ci --prefix frontend
       - run: npm ci --prefix backend
+      - run: npm run test:release
       - run: npm run lint
       - run: npm run format:check
       - run: npm run typecheck

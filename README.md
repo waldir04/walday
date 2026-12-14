@@ -379,6 +379,9 @@ Run from the repository root:
 | `npm run typecheck` | Type-check both applications. |
 | `npm run test` | Run frontend and backend Vitest suites. |
 | `npm run test:coverage` | Run both suites with coverage thresholds. |
+| `npm run test:release` | Run the dependency-free `node:test` release tooling suites. |
+| `npm run release:validate` | Validate the release configuration and manifest. |
+| `npm run release:dry-run` | Run the read-only Release Please dry run against `develop` (requires a read-capable token). |
 | `npm run build` | Build the frontend and backend. |
 
 Each root command also has `:frontend` and `:backend` variants where applicable, for example
@@ -420,12 +423,27 @@ Run from the repository root with the root scripts, or from `backend/` directly:
 ### Git hooks and CI
 
 - Pre-commit: lint-staged with ESLint and Prettier on staged files, plus formatting checks.
+- Commit-msg: commitlint using the single root `commitlint.config.js` grammar.
 - Pre-push: type checking, tests with coverage, and build validation.
-- CI runs clean installs followed by `lint`, `format:check`, `typecheck`, `test`, `test:coverage`,
-  and `build` on Node 24.
+- CI runs clean installs followed by `test:release`, `lint`, `format:check`,
+  `typecheck`, `test`, `test:coverage`, and `build` on Node 24.
+- Pull requests also run the required `Validate PR title` and
+  `Release bootstrap check` workflows.
 
 If the hooks do not run, reinstall root dependencies with `npm ci` and verify the files in `.husky/`.
 CI is authoritative; hooks are a local convenience.
+
+### Release process
+
+Walday publishes independently versioned `frontend-vX.Y.Z` and `backend-vX.Y.Z`
+releases from `main` with Release Please. Topic pull requests are squash-merged
+into `develop` with Conventional Commit titles, `develop` is merge-committed into
+`main`, and a human merges each automation-owned Release Pull Request. Deployment
+is a separate, unapproved follow-up.
+
+See [Release Management](docs/release-management.md) for the lifecycle, dry run,
+1.0.0 bootstrap and staged cleanup, troubleshooting, and owner-only settings, and
+[CI and Required Checks](docs/ci.md) for the workflow reference.
 
 ## Testing and Quality Standards
 
@@ -466,10 +484,13 @@ standard. The main expectations are:
 - [Project Constitution](.specify/memory/constitution.md) — engineering principles, architectural
   boundaries, quality gates, and the approved technology stack.
 - [Architecture Decision Records](docs/adr/) — recorded decisions for the frontend foundation,
-  design tokens, FSD boundaries, i18n, quality gates, agenda ownership, weather proxy, and planning
-  suggestions.
+  design tokens, FSD boundaries, i18n, quality gates, agenda ownership, weather proxy, planning
+  suggestions, and release management (ADR 0014).
+- [Release Management](docs/release-management.md) — release units, lifecycle, dry run, first-release
+  checklist, bootstrap cleanup, troubleshooting, and owner-only settings.
+- [CI and Required Checks](docs/ci.md) — workflows, triggers, and required status checks.
 - [Feature Specifications](specs/) — Spec Kit specifications, plans, data models, contracts, and
-  quickstarts for features 001–009.
+  quickstarts for features 001–010.
 - [Weather Integration Quickstart](specs/007-weather-integration/quickstart.md) — backend
   configuration, run instructions, API smoke checks, and validation scenarios.
 - [Frontend Foundation Quickstart](specs/001-initial-app-foundation/quickstart.md) — frontend
@@ -483,8 +504,9 @@ backend source and tests.
 
 ## Project Status
 
-Walday is in active development. The package manifests report version `0.0.0`, and no release tags
-or published release process are present in the repository.
+Walday is in active development. The package manifests report version `0.0.0`. Release Please is
+configured for independent `frontend-vX.Y.Z` and `backend-vX.Y.Z` releases, but no tags or published
+releases have been created yet.
 
 Implemented and covered by source and tests:
 
