@@ -7,7 +7,7 @@ Required status check implemented by `.github/workflows/pr-title.yml`.
 ```yaml
 on:
   pull_request:
-    types: [opened, reopened, edited, synchronized]
+    types: [opened, reopened, edited, synchronize]
 ```
 
 Every title edit (`edited`) re-evaluates. No other workflow path validates titles.

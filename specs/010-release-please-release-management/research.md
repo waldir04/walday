@@ -68,7 +68,7 @@ All Technical Context unknowns are resolved. Each decision records rationale and
 
 ## R9. Workflow split and triggers
 
-**Decision**: Three additive workflows: `release-please.yml` (`push` to `main`, `workflow_dispatch` guarded to `main`, non-cancelling concurrency, `permissions: contents: read` at workflow level), `pr-title.yml` (`pull_request` types `opened, reopened, edited, synchronized`), and `release-bootstrap.yml` (same pull-request types, read-only, full-history checkout of the PR head SHA with tags).
+**Decision**: Three additive workflows: `release-please.yml` (`push` to `main`, `workflow_dispatch` guarded to `main`, non-cancelling concurrency, `permissions: contents: read` at workflow level), `pr-title.yml` (`pull_request` types `opened, reopened, edited, synchronize`), and `release-bootstrap.yml` (same pull-request types, read-only, full-history checkout of the PR head SHA with tags).
 
 **Rationale**: Separating the release workflow keeps its triggers exactly `main` (FR-009). Separate check workflows keep every pull-request revision evaluated (FR-019/FR-026) without modifying `ci.yml` job names (FR-049). Non-cancelling concurrency satisfies FR-013.
 

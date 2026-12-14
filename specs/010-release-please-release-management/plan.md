@@ -24,7 +24,7 @@ Adopt Release Please in manifest mode with exactly two independently versioned p
 
 **Performance Goals**: Bootstrap check completes in seconds on a full-history checkout; release workflow is idempotent and non-cancelling.
 
-**Constraints**: Read-only default workflow permissions; App credentials required and fail-closed; no secrets logged or committed; checks must run on opened, reopened, edited, and synchronized pull-request events; existing CI job names preserved; CI changes additive.
+**Constraints**: Read-only default workflow permissions; App credentials required and fail-closed; no secrets logged or committed; checks must run on opened, reopened, edited, and synchronize pull-request events; existing CI job names preserved; CI changes additive.
 
 **Scale/Scope**: Two packages, two component-tag prefixes, two new checks, one release workflow, one PR-title workflow, one bootstrap workflow, three new documents plus an ADR and a PR template.
 

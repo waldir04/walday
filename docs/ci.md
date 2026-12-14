@@ -10,8 +10,8 @@ the repository; see [Release Management](./release-management.md#owner-only-sett
 | Workflow | File | Trigger | Purpose |
 | --- | --- | --- | --- |
 | `CI` | `.github/workflows/ci.yml` | `push` to `main`/`develop`, `pull_request` | Lint, format check, typecheck, tests, coverage, build, and release tooling tests. |
-| `Validate PR title` | `.github/workflows/pr-title.yml` | `pull_request` types `opened`, `reopened`, `edited`, `synchronized` | Enforce the Conventional Commits title grammar on `develop` pull requests. |
-| `Release bootstrap check` | `.github/workflows/release-bootstrap.yml` | `pull_request` types `opened`, `reopened`, `edited`, `synchronized` | Fail closed when a bootstrap pin coexists with its component tag. |
+| `Validate PR title` | `.github/workflows/pr-title.yml` | `pull_request` types `opened`, `reopened`, `edited`, `synchronize` | Enforce the Conventional Commits title grammar on `develop` pull requests. |
+| `Release bootstrap check` | `.github/workflows/release-bootstrap.yml` | `pull_request` types `opened`, `reopened`, `edited`, `synchronize` | Fail closed when a bootstrap pin coexists with its component tag. |
 | `Release` | `.github/workflows/release-please.yml` | `push` to `main`, `workflow_dispatch` on `main` | Run Release Please in manifest mode. |
 
 The new workflows are separate, additive files. The existing `CI` workflow and
@@ -44,7 +44,7 @@ Steps, in order:
 ## `Validate PR title`
 
 - **Check name:** `Validate PR title`.
-- **Events:** pull request `opened`, `reopened`, `edited`, `synchronized`; a title
+- **Events:** pull request `opened`, `reopened`, `edited`, `synchronize`; a title
   edit re-evaluates.
 - **Grammar:** the root `commitlint.config.js` only, executed through
   `npx commitlint --config commitlint.config.js`.
@@ -59,7 +59,7 @@ Steps, in order:
 ## `Release bootstrap check`
 
 - **Check name:** `Release bootstrap check`.
-- **Events:** pull request `opened`, `reopened`, `edited`, `synchronized`.
+- **Events:** pull request `opened`, `reopened`, `edited`, `synchronize`.
 - **Evaluation:** the checked-out pull-request head SHA with full tag history
   (`fetch-depth: 0`, `fetch-tags: true`).
 - **Result:** fails only when a package still has an effective `release-as` and a
@@ -90,8 +90,8 @@ Steps, in order:
 | Check | Applies to | Events |
 | --- | --- | --- |
 | `build` | All pushes and pull requests | `push`, `pull_request` |
-| `Validate PR title` | Pull requests targeting `develop` (success-with-notice elsewhere) | `pull_request` `opened`, `reopened`, `edited`, `synchronized` |
-| `Release bootstrap check` | Pull requests targeting `develop` and `main` | `pull_request` `opened`, `reopened`, `edited`, `synchronized` |
+| `Validate PR title` | Pull requests targeting `develop` (success-with-notice elsewhere) | `pull_request` `opened`, `reopened`, `edited`, `synchronize` |
+| `Release bootstrap check` | Pull requests targeting `develop` and `main` | `pull_request` `opened`, `reopened`, `edited`, `synchronize` |
 
 Selecting these checks as required, and configuring branch protection, is an
 owner-only GitHub setting. It is documented in

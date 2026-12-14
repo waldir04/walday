@@ -110,7 +110,7 @@ A status check required by owner-only branch protection.
 |---|---|---|
 | `name` | `"build"` \| `"Validate PR title"` \| `"Release bootstrap check"` | Stable names; existing `build` preserved (FR-049). |
 | `appliesTo` | `"develop"` \| `"develop+main"` | Title check enforces on `develop`, notices elsewhere; bootstrap check applies to both (FR-026, FR-019). |
-| `events` | string[] | PR `opened`, `reopened`, `edited`, `synchronized`. |
+| `events` | string[] | PR `opened`, `reopened`, `edited`, `synchronize`. |
 | `configuredBy` | `"owner"` | External setting, not automated (FR-033, FR-044). |
 
 ## Entity: Owner-Only Setting
