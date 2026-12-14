@@ -5,6 +5,7 @@ import {
   RATE_LIMIT_MAX_KEYS,
   type AppConfig,
 } from './config/env.ts'
+import { createHealthController } from './controllers/healthController.ts'
 import { createLocationController } from './controllers/locationController.ts'
 import { createWeatherController } from './controllers/weatherController.ts'
 import { BoundedTtlCache } from './lib/cache.ts'
@@ -16,6 +17,7 @@ import { createRateLimiter } from './middleware/rateLimit.ts'
 import { createRequestLogger, type Logger } from './middleware/requestLogger.ts'
 import { createForecastProvider } from './providers/openMeteoForecast.ts'
 import { createLocationProvider } from './providers/openMeteoGeocoding.ts'
+import { createHealthRouter } from './routes/healthRoutes.ts'
 import { createLocationRouter } from './routes/locationRoutes.ts'
 import { createWeatherRouter } from './routes/weatherRoutes.ts'
 import {
@@ -113,6 +115,7 @@ export function createApp(
     clock,
   })
 
+  app.use('/api', createHealthRouter(createHealthController()))
   app.use(
     '/api',
     createWeatherRouter(

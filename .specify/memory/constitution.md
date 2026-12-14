@@ -1,21 +1,23 @@
 <!--
 Sync Impact Report
 ==================
-Version change: 2.0.0 → 3.0.0
-Bump rationale: MAJOR. The approved default theme changes from light to dark, which
-redefines an existing Principle VI obligation, and a mandatory product-wide visual
-identity is added. Existing light-theme implementations become non-compliant.
+Version change: 3.0.0 → 3.1.0
+Bump rationale: MINOR. The previously deferred hosting and deployment architecture
+decision is resolved and recorded (Cloudflare Workers with static assets for the
+frontend and a Render Blueprint Web Service for the backend), referencing ADR 0015.
+No existing principle is weakened or redefined.
 
 Modified principles:
-- VI. Styling, Design Tokens, and Visual Consistency — default theme changed from
-  light to dark; canonical Walday Dark UI identity referenced.
+- None.
 
 Added sections:
-- Visual Identity and Design System (Walday Dark UI)
+- Resolved architecture decision record for hosting and deployment under
+  Architectural Decisions (referencing docs/adr/0015-deployment-and-hosting.md).
 
 Modified sections:
-- Technology Stack version reference and Known-gaps register refreshed to 3.0.0;
-  stale entries that no longer reflect the repository were removed.
+- Architectural Decisions Intentionally Deferred: removed "Hosting and deployment
+  configuration".
+- Technology Stack version reference and Known-gaps register refreshed to 3.1.0.
 
 Removed sections:
 - None.
@@ -657,7 +659,7 @@ Palette rules:
 
 ## Technology Stack and Architectural Boundaries
 
-The following stack is approved as of version 3.0.0 of this constitution. Versions indicate the approved major line; routine minor and patch updates within it do not require an amendment.
+The following stack is approved as of version 3.1.0 of this constitution. Versions indicate the approved major line; routine minor and patch updates within it do not require an amendment.
 
 | Area | Approved technology | Notes |
 |---|---|---|
@@ -771,7 +773,6 @@ The constitution MUST NOT prematurely lock down decisions that require further p
 - Guest-to-account migration implementation details and conflict resolution.
 - API versioning strategy.
 - PWA offline capabilities and synchronization behavior.
-- Hosting and deployment configuration.
 - Monitoring, logging, and observability tooling.
 - Specific caching policies beyond the requirements in Principles IX and XIX, and performance budgets.
 - The mechanism for sharing API contracts between frontend and backend.
@@ -779,6 +780,10 @@ The constitution MUST NOT prematurely lock down decisions that require further p
 - Detailed database schema and relationships, defined per feature specification within the constraints of Principle XVIII.
 
 These decisions MUST be made through the Spec Kit workflow and documented when they have meaningful architectural impact. Do not introduce infrastructure or design patterns solely because they are common in larger systems.
+
+### Resolved architecture decisions
+
+- **Hosting and deployment (2026-12-14, specification 011)**: hosting and deployment configuration is resolved rather than deferred. The frontend deploys to Cloudflare Workers with static assets; the backend deploys to a Render Web Service declared by the repository Blueprint. Deployment is release-gated and fail-closed, builds exact immutable tag commits, requires protected production-environment human approval, isolates component credentials, exposes the additive operational `GET /api/health` endpoint, and follows the documented SPA/cache/CORS policies. The full decision, scope exception, and rejected alternatives are recorded in `docs/adr/0015-deployment-and-hosting.md`.
 
 ## Governance
 
@@ -829,7 +834,7 @@ The constitution uses semantic versioning:
 - Violations affecting security, data integrity, or accessibility of critical journeys take priority over cosmetic compliance.
 - Deviations MUST be recorded in the known-gaps register below or in an ADR until resolved.
 
-### Known-gaps register (as of 3.0.0)
+### Known-gaps register (as of 3.1.0)
 
 These gaps are tracked, not accepted as compliant behavior. Each MUST be closed when the affected area is touched.
 
@@ -838,4 +843,4 @@ These gaps are tracked, not accepted as compliant behavior. Each MUST be closed 
 
 The constitution should evolve as the project matures, but changes MUST preserve its role as a consistent engineering standard.
 
-**Version**: 3.0.0 | **Ratified**: 2026-10-30 | **Last Amended**: 2026-11-13
+**Version**: 3.1.0 | **Ratified**: 2026-10-30 | **Last Amended**: 2026-12-14

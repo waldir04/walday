@@ -1,0 +1,270 @@
+name: Deploy
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      component:
+        description: Component to redeploy or roll back
+        required: true
+        type: choice
+        options:
+          - frontend
+          - backend
+      tag:
+        description: Exact published component tag (for example frontend-v1.0.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify-frontend:
+    name: Verify frontend release
+    if: (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'frontend-v')) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.component == 'frontend')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      commit: ${{ steps.verify.outputs.commit }}
+      tag: ${{ steps.verify.outputs.tag }}
+      version: ${{ steps.verify.outputs.version }}
+    steps:
+      - name: Check out main with full history and tags
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          fetch-tags: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Verify frontend release facts
+        id: verify
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_REF: ${{ github.ref }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          DISPATCH_TAG: ${{ inputs.tag }}
+          DISPATCH_COMPONENT: ${{ inputs.component }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "release" ]; then
+            node scripts/deploy/verify-release.js \
+              --component frontend \
+              --tag "$RELEASE_TAG" \
+              --event release \
+              --ref "$EVENT_REF" \
+              --github-output "$GITHUB_OUTPUT"
+          else
+            node scripts/deploy/verify-release.js \
+              --component frontend \
+              --tag "$DISPATCH_TAG" \
+              --event workflow_dispatch \
+              --ref "$EVENT_REF" \
+              --dispatch-component "$DISPATCH_COMPONENT" \
+              --github-output "$GITHUB_OUTPUT"
+          fi
+
+  deploy-frontend:
+    name: Deploy frontend to Cloudflare
+    needs: verify-frontend
+    if: needs.verify-frontend.result == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: production-frontend
+      url: ${{ vars.PRODUCTION_FRONTEND_ORIGIN }}
+    concurrency:
+      group: deploy-frontend-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Preflight Cloudflare credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Cloudflare credentials are not configured (CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID)."
+            exit 1
+          fi
+
+      - name: Check out verified commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify-frontend.outputs.commit }}
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend
+
+      - name: Build frontend
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+        run: npm run build --prefix frontend
+
+      - name: Capture current Cloudflare deployment
+        id: capture
+        working-directory: frontend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          PREVIOUS="$(npx --yes wrangler@4.42.0 deployments list --json --config wrangler.jsonc | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const v=JSON.parse(s);const first=Array.isArray(v)?v[0]:v;const id=first&&(first.version_id||first.latest_version_id||first.id||(Array.isArray(first.versions)&&first.versions[0]&&first.versions[0].version_id));if(id)process.stdout.write(String(id));}catch{}})' || true)"
+          if [ -n "$PREVIOUS" ]; then
+            echo "previous_version=$PREVIOUS" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy frontend to Cloudflare
+        working-directory: frontend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4.42.0 deploy --config wrangler.jsonc
+
+      - name: Run frontend smoke checks
+        id: smoke
+        env:
+          PRODUCTION_FRONTEND_ORIGIN: ${{ vars.PRODUCTION_FRONTEND_ORIGIN }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+        run: node scripts/deploy/smoke-check.js --component frontend
+
+      - name: Restore previous Cloudflare version after smoke failure
+        if: failure() && steps.smoke.outcome == 'failure' && steps.capture.outputs.previous_version != ''
+        working-directory: frontend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4.42.0 rollback "${{ steps.capture.outputs.previous_version }}" --config wrangler.jsonc
+
+      - name: Report manual frontend rollback fallback
+        if: failure() && steps.smoke.outcome == 'failure'
+        run: |
+          echo "::error::Frontend post-deploy smoke checks failed. If automatic restoration did not complete, roll back manually to the previous Cloudflare Worker version, or re-run this workflow via workflow_dispatch on main with the previous published frontend tag."
+
+  verify-backend:
+    name: Verify backend release
+    if: (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'backend-v')) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.component == 'backend')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      commit: ${{ steps.verify.outputs.commit }}
+      tag: ${{ steps.verify.outputs.tag }}
+      version: ${{ steps.verify.outputs.version }}
+    steps:
+      - name: Check out main with full history and tags
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          fetch-tags: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Verify backend release facts
+        id: verify
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_REF: ${{ github.ref }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          DISPATCH_TAG: ${{ inputs.tag }}
+          DISPATCH_COMPONENT: ${{ inputs.component }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "release" ]; then
+            node scripts/deploy/verify-release.js \
+              --component backend \
+              --tag "$RELEASE_TAG" \
+              --event release \
+              --ref "$EVENT_REF" \
+              --github-output "$GITHUB_OUTPUT"
+          else
+            node scripts/deploy/verify-release.js \
+              --component backend \
+              --tag "$DISPATCH_TAG" \
+              --event workflow_dispatch \
+              --ref "$EVENT_REF" \
+              --dispatch-component "$DISPATCH_COMPONENT" \
+              --github-output "$GITHUB_OUTPUT"
+          fi
+
+  deploy-backend:
+    name: Deploy backend to Render
+    needs: verify-backend
+    if: needs.verify-backend.result == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: production-backend
+      url: ${{ vars.PRODUCTION_BACKEND_URL }}
+    concurrency:
+      group: deploy-backend-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Preflight Render credentials
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+        run: |
+          if [ -z "$RENDER_API_KEY" ] || [ -z "$RENDER_SERVICE_ID" ]; then
+            echo "::error::Render credentials are not configured (RENDER_API_KEY / RENDER_SERVICE_ID)."
+            exit 1
+          fi
+
+      - name: Check out verified commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify-backend.outputs.commit }}
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Install backend dependencies
+        run: npm ci --prefix backend
+
+      - name: Build backend
+        run: npm run build --prefix backend
+
+      - name: Deploy verified commit to Render
+        id: render
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+        run: node scripts/deploy/render-deploy.js deploy --commit "${{ needs.verify-backend.outputs.commit }}" --github-output "$GITHUB_OUTPUT"
+
+      - name: Run backend smoke checks
+        id: smoke
+        env:
+          PRODUCTION_BACKEND_URL: ${{ vars.PRODUCTION_BACKEND_URL }}
+          PRODUCTION_FRONTEND_ORIGIN: ${{ vars.PRODUCTION_FRONTEND_ORIGIN }}
+        run: node scripts/deploy/smoke-check.js --component backend
+
+      - name: Restore previous Render deployment after smoke failure
+        if: failure() && steps.smoke.outcome == 'failure' && steps.render.outputs.previous_deploy_id != ''
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+        run: node scripts/deploy/render-deploy.js rollback --deploy-id "${{ steps.render.outputs.previous_deploy_id }}"
+
+      - name: Report manual backend rollback fallback
+        if: failure() && steps.smoke.outcome == 'failure'
+        run: |
+          echo "::error::Backend post-deploy smoke checks failed. If provider rollback did not complete, redeploy the previous live Render deploy from the dashboard or API, or re-run this workflow via workflow_dispatch on main with the previous published backend tag."

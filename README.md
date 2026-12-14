@@ -114,7 +114,11 @@ as the intended persistence stack, but that target is not implemented here.
 - Node version pinned in `.nvmrc` (`24`).
 - Separate lockfiles at the repository root, `frontend/`, and `backend/`.
 
-No Docker, container, or deployment configuration is present in the repository.
+No Docker or container configuration is present. Deployment is release-gated and
+component-isolated: the frontend targets Cloudflare Workers with static assets
+(`frontend/wrangler.jsonc`) and the backend targets a Render Blueprint
+(`render.yaml`). See [Release Management](docs/release-management.md) and
+[ADR 0015](docs/adr/0015-deployment-and-hosting.md).
 
 ## Architecture Overview
 
@@ -228,12 +232,14 @@ walday/
 │   │   ├── app.ts               application assembly
 │   │   └── server.ts            process entry point
 │   └── tests/                   route, provider, cache, and error tests
+├── scripts/deploy/              dependency-free verification, smoke, and Render deploy tooling
+├── render.yaml                  Render Blueprint for the backend web service
 ├── docs/
 │   ├── product-overview.md      product vision, scope, rules, and UX requirements
-│   └── adr/                     architecture decision records
-├── specs/                       Spec Kit feature artifacts (001–009)
+│   └── adr/                     architecture decision records (including ADR 0015)
+├── specs/                       Spec Kit feature artifacts (001–011)
 ├── .specify/                    project constitution and specification templates
-├── .github/workflows/ci.yml     continuous integration
+├── .github/workflows/           CI and the release-gated Deploy workflow
 ├── .husky/                      local Git hooks
 ├── AGENTS.md                    repository working instructions
 ├── .nvmrc                       pinned Node.js version
@@ -286,9 +292,10 @@ VITE_API_BASE_URL=http://localhost:8787
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `VITE_API_BASE_URL` | No | Base URL of the Walday backend. When omitted, weather and location search report unavailable. Must be a valid URL. |
+| `VITE_API_BASE_URL` | No in development/test; yes (absolute HTTPS) in production | Base URL of the Walday backend. Optional in development/test (when present it must be a valid URL); production builds and runtime fail fast unless it is a valid absolute HTTPS URL. When omitted in development, weather and location search report unavailable. |
 
-Only public, non-sensitive values may use the `VITE_*` prefix. See `frontend/.env.example`.
+Only public, non-sensitive values may use the `VITE_*` prefix; never put
+deployment credentials or secrets in `VITE_*`. See `frontend/.env.example`.
 
 **Backend**
 
@@ -300,9 +307,10 @@ cp backend/.env.example backend/.env
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
+| `NODE_ENV` | `development` | `development`, `test`, or `production`. |
 | `PORT` | `8787` | HTTP port for the API. |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated list of allowed frontend origins. |
-| `TRUST_PROXY` | `false` | Trust proxy headers when deployed behind a proxy. |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Development/test: comma-separated allowlist. Production: exactly one exact HTTPS frontend origin. |
+| `TRUST_PROXY` | `false` | Trust proxy headers behind a proxy; must be `true` in production. |
 | `OPEN_METEO_FORECAST_BASE_URL` | `https://api.open-meteo.com/v1/forecast` | Forecast provider endpoint. |
 | `OPEN_METEO_GEOCODING_BASE_URL` | `https://geocoding-api.open-meteo.com/v1/search` | Geocoding provider endpoint. |
 | `REQUEST_TIMEOUT_MS` | `4000` | Outbound provider request timeout. |
@@ -313,7 +321,11 @@ cp backend/.env.example backend/.env
 | `LOCATION_RATE_LIMIT` | `30` | Location requests allowed per window per IP. |
 | `WEATHER_RATE_LIMIT` | `60` | Weather requests allowed per window per IP. |
 
-See `backend/.env.example` for the authoritative documented list.
+In production (`NODE_ENV=production`), backend startup fails fast unless
+`CORS_ALLOWED_ORIGINS` is a single exact HTTPS origin (no wildcard, multiple,
+localhost, preview host, path, query, hash, userinfo, or trailing slash) and
+`TRUST_PROXY=true`. See `backend/.env.example` for the authoritative documented
+list.
 
 ### 4. Set up the database
 
@@ -380,6 +392,7 @@ Run from the repository root:
 | `npm run test` | Run frontend and backend Vitest suites. |
 | `npm run test:coverage` | Run both suites with coverage thresholds. |
 | `npm run test:release` | Run the dependency-free `node:test` release tooling suites. |
+| `npm run test:deploy` | Run the offline, write-free deployment tooling and contract suites. |
 | `npm run release:validate` | Validate the release configuration and manifest. |
 | `npm run release:dry-run` | Run the read-only Release Please dry run against `develop` (requires a read-capable token). |
 | `npm run build` | Build the frontend and backend. |
@@ -439,12 +452,18 @@ CI is authoritative; hooks are a local convenience.
 Walday publishes independently versioned `frontend-vX.Y.Z` and `backend-vX.Y.Z`
 releases from `main` with Release Please. Topic pull requests are squash-merged
 into `develop` with Conventional Commit titles, `develop` is merge-committed into
-`main`, and a human merges each automation-owned Release Pull Request. Deployment
-is a separate, unapproved follow-up.
+`main`, and a human merges each automation-owned Release Pull Request. A
+published release (or an explicit `main`-only manual dispatch) runs the
+release-gated `Deploy` workflow: verification is fail-closed, the matching
+component builds from the exact tag commit, deployment waits for protected
+production-environment approval, credentials are component-isolated, and
+post-deploy smoke checks verify the serving contract. Tags and releases are
+never mutated; rollback redeploys an older published tag.
 
-See [Release Management](docs/release-management.md) for the lifecycle, dry run,
-1.0.0 bootstrap and staged cleanup, troubleshooting, and owner-only settings, and
-[CI and Required Checks](docs/ci.md) for the workflow reference.
+See [Release Management](docs/release-management.md) for the release lifecycle,
+deployment runbook, rollback, troubleshooting, and owner-only settings,
+[CI and Required Checks](docs/ci.md) for the workflow reference, and
+[ADR 0015](docs/adr/0015-deployment-and-hosting.md) for the hosting decision.
 
 ## Testing and Quality Standards
 
@@ -486,12 +505,13 @@ standard. The main expectations are:
   boundaries, quality gates, and the approved technology stack.
 - [Architecture Decision Records](docs/adr/) — recorded decisions for the frontend foundation,
   design tokens, FSD boundaries, i18n, quality gates, agenda ownership, weather proxy, planning
-  suggestions, and release management (ADR 0014).
+  suggestions, release management (ADR 0014), and deployment/hosting (ADR 0015).
 - [Release Management](docs/release-management.md) — release units, lifecycle, dry run, first-release
-  checklist, bootstrap cleanup, troubleshooting, and owner-only settings.
+  checklist, bootstrap cleanup, deployment runbook, rollback, troubleshooting, and owner-only
+  settings.
 - [CI and Required Checks](docs/ci.md) — workflows, triggers, and required status checks.
 - [Feature Specifications](specs/) — Spec Kit specifications, plans, data models, contracts, and
-  quickstarts for features 001–010.
+  quickstarts for features 001–011.
 - [Weather Integration Quickstart](specs/007-weather-integration/quickstart.md) — backend
   configuration, run instructions, API smoke checks, and validation scenarios.
 - [Frontend Foundation Quickstart](specs/001-initial-app-foundation/quickstart.md) — frontend
@@ -520,6 +540,12 @@ Implemented and covered by source and tests:
 - Weather integration and hourly forecast cards.
 - Backend weather and location proxy.
 - Planning suggestions.
+- Release-gated deployment and hosting configuration (Cloudflare Workers static
+  assets for the frontend, Render Blueprint for the backend), including
+  fail-closed release verification, protected-environment approval wiring,
+  additive `GET /api/health`, post-deploy smoke checks, and rollback
+  documentation. Provider accounts, domains, protected GitHub environments, and
+  secrets remain owner-only external settings.
 
 Not implemented in this repository:
 
@@ -527,7 +553,6 @@ Not implemented in this repository:
 - Cloud synchronization and guest-to-account migration.
 - Database persistence, Prisma schema, and migrations.
 - PWA installation and offline behavior.
-- Deployment, hosting, and secrets configuration.
 
 Documentation status is mixed: several feature specification files still display `Status: Draft`
 even where implementation exists, and the constitution's known-gaps register predates the current

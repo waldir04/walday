@@ -22,8 +22,13 @@ jobs:
       - run: npm ci --prefix frontend
       - run: npm ci --prefix backend
       - run: npm run test:release
+      - run: npm run test:deploy
       - run: npm run lint
       - run: npm run format:check
       - run: npm run typecheck:backend
       - run: npm run test:coverage
-      - run: npm run build
+      - name: Build
+        env:
+          # Non-secret public placeholder for the offline production build check.
+          VITE_API_BASE_URL: https://api.example.com
+        run: npm run build
