@@ -33,6 +33,17 @@ These documents must be reviewed as part of the Spec Kit workflow, not treated a
   package because the root is not a package. Keep release-relevant commits package-scoped
   (`frontend/**` or `backend/**`) when independent attribution is intended.
 
+### Pull-request descriptions
+
+- Always structure a pull-request description with
+  [`.github/pull_request_template.md`](.github/pull_request_template.md). Do not
+  invent a different outline.
+- Fill every applicable section (`Summary`, `Release impact`, `Changes`,
+  `Implementation Details`, `Testing`, `Checklist`). Remove `Screenshots` only
+  when the PR has no UI change, and state clearly when a section does not apply.
+- Report only checks that were actually run; leave the rest unchecked and say
+  why (for example, no application source changed).
+
 ### Branches and merges
 
 - `develop` is the integration branch; `main` is the release branch.
