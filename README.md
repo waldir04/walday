@@ -424,7 +424,7 @@ Run from the repository root with the root scripts, or from `backend/` directly:
 
 - Pre-commit: lint-staged with ESLint and Prettier on staged files, plus formatting checks.
 - Commit-msg: commitlint using the single root `commitlint.config.js` grammar.
-- Pre-push: type checking, tests with coverage, and build validation.
+- Pre-push: release tooling tests, backend type checking, both test suites with coverage, and build validation.
 - CI runs clean installs followed by `test:release`, `lint`, `format:check`,
   `typecheck:backend`, `test:coverage`, and `build` on Node 24. The coverage step
   runs both test suites once; the frontend build covers its typecheck.
