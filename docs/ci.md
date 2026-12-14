@@ -19,11 +19,13 @@ its `build` job name are preserved.
 
 ## `CI` — the `build` job
 
-The `build` job is unchanged in name and still runs the existing steps. One
-additive step, `npm run test:release`, was added so release tooling and validator
-failures fail the existing required check.
+The `build` job keeps its name and required-check role and runs every quality
+gate for both applications once. It avoids duplicate work: the coverage run
+includes the tests, the frontend build includes its TypeScript project build,
+and only the backend keeps a separate typecheck because its build config
+excludes `tests/`.
 
-Existing steps, in order:
+Steps, in order:
 
 1. Checkout and Node setup from `.nvmrc` (Node 24) with npm cache.
 2. `npm ci`, then `npm ci --prefix frontend`, `npm ci --prefix backend`.
@@ -31,10 +33,13 @@ Existing steps, in order:
    tooling, offline and write-free.
 4. `npm run lint`.
 5. `npm run format:check`.
-6. `npm run typecheck`.
-7. `npm run test`.
-8. `npm run test:coverage`.
-9. `npm run build`.
+6. `npm run typecheck:backend` — checks backend `src`, `tests`, and
+   `vitest.config.ts`. The frontend typecheck is covered by its build
+   (`tsc -b`).
+7. `npm run test:coverage` — runs the frontend and backend suites once with
+   coverage thresholds. No separate `npm run test` step.
+8. `npm run build` — frontend `tsc -b && vite build` and backend
+   `tsc -p tsconfig.build.json`.
 
 ## `Validate PR title`
 
@@ -92,3 +97,17 @@ Selecting these checks as required, and configuring branch protection, is an
 owner-only GitHub setting. It is documented in
 [Release Management](./release-management.md#owner-only-settings), not automated
 by the repository.
+
+## Troubleshooting required checks
+
+A required status check must match the name of a job that a workflow actually
+runs. This repository produces `build`, `Validate PR title`, and
+`Release bootstrap check` for pull requests. If branch protection requires any
+other name — for example `Frontend checks`, `Backend checks`, or
+`Branch name validation` — that check never reports and the pull request stays
+blocked even though CI is healthy. Configure only the checks listed above, or
+add a separate, approved CI feature before requiring new names.
+
+Branch-name and source-branch rules are currently owner-enforced, as described
+in [Release Management](./release-management.md#branch-and-merge-policy); they
+are not automated by a repository workflow.

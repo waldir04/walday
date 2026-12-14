@@ -21,7 +21,6 @@ jobs:
       - run: npm run test:release
       - run: npm run lint
       - run: npm run format:check
-      - run: npm run typecheck
-      - run: npm run test
+      - run: npm run typecheck:backend
       - run: npm run test:coverage
       - run: npm run build

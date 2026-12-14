@@ -426,7 +426,8 @@ Run from the repository root with the root scripts, or from `backend/` directly:
 - Commit-msg: commitlint using the single root `commitlint.config.js` grammar.
 - Pre-push: type checking, tests with coverage, and build validation.
 - CI runs clean installs followed by `test:release`, `lint`, `format:check`,
-  `typecheck`, `test`, `test:coverage`, and `build` on Node 24.
+  `typecheck:backend`, `test:coverage`, and `build` on Node 24. The coverage step
+  runs both test suites once; the frontend build covers its typecheck.
 - Pull requests also run the required `Validate PR title` and
   `Release bootstrap check` workflows.
 
