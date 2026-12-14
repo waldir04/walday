@@ -22,12 +22,18 @@
     "test:frontend": "npm --prefix frontend run test",
     "test:backend": "npm --prefix backend run test",
     "test:coverage": "npm --prefix frontend run test:coverage && npm --prefix backend run test:coverage",
+    "test:release": "node --test scripts/release/tests/*.test.js",
+    "release:validate": "node scripts/release/validate.js",
+    "release:dry-run": "node scripts/release/dry-run.js",
     "build": "npm --prefix frontend run build && npm --prefix backend run build",
     "build:frontend": "npm --prefix frontend run build",
     "build:backend": "npm --prefix backend run build",
     "prepare": "husky"
   },
   "devDependencies": {
+    "@commitlint/cli": "^19.8.1",
+    "@commitlint/config-conventional": "^19.8.1",
+    "@commitlint/core": "^19.8.1",
     "husky": "^9.1.7",
     "lint-staged": "^16.1.0"
   },

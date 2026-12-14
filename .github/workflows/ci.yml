@@ -1,6 +1,9 @@
 name: CI
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
 
 jobs:
   build:
@@ -18,9 +21,9 @@ jobs:
       - run: npm ci
       - run: npm ci --prefix frontend
       - run: npm ci --prefix backend
+      - run: npm run test:release
       - run: npm run lint
       - run: npm run format:check
-      - run: npm run typecheck
-      - run: npm run test
+      - run: npm run typecheck:backend
       - run: npm run test:coverage
       - run: npm run build

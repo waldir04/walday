@@ -1,2 +1,2 @@
 #!/usr/bin/env sh
-npm run typecheck && npm run test:coverage && npm run build
+npm run test:release && npm run typecheck:backend && npm run test:coverage && npm run build

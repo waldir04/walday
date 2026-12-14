@@ -1,0 +1,38 @@
+name: Validate PR title
+
+on:
+  pull_request:
+    types: [opened, reopened, edited, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-pr-title:
+    name: Validate PR title
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - run: npm ci
+
+      - name: Validate conventional title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -z "$PR_TITLE" ]; then
+            echo "::error::Pull request title is empty. Provide a Conventional Commit title."
+            exit 1
+          fi
+          if [ "$BASE_REF" != "develop" ]; then
+            echo "::notice::The title check applies only to pull requests targeting develop (base: $BASE_REF)."
+            exit 0
+          fi
+          printf '%s\n' "$PR_TITLE" | npx commitlint --config commitlint.config.js
