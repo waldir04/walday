@@ -1,4 +1,5 @@
 export const ERROR_CODES = {
+  HEALTH_REQUEST_INVALID: 400,
   WEATHER_UNAVAILABLE: 503,
   WEATHER_LOCATION_INVALID: 400,
   WEATHER_RATE_LIMITED: 429,
@@ -12,6 +13,7 @@ export const ERROR_CODES = {
 export type ErrorCode = keyof typeof ERROR_CODES
 
 const MESSAGES: Record<ErrorCode, string> = {
+  HEALTH_REQUEST_INVALID: 'The health request is invalid.',
   WEATHER_UNAVAILABLE: 'Weather is temporarily unavailable.',
   WEATHER_LOCATION_INVALID: 'The requested location is invalid.',
   WEATHER_RATE_LIMITED: 'Too many weather requests. Try again shortly.',
