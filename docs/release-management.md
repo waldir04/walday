@@ -5,22 +5,24 @@ Walday ships two independently versioned applications from one repository:
 - `frontend/` — the Vite and React single-page application.
 - `backend/` — the Express JSON API on Node.js 24.
 
-This document is the operator guide for the release process. It covers the
-release units, lifecycle, dry run, first 1.0.0 releases, staged bootstrap
-cleanup, routine releases, verification, failure behavior, and the owner-only
-GitHub settings that live outside the repository. The decision record is
-[ADR 0014](./adr/0014-release-management.md); the CI and required-check
+This document is the operator guide for the release and deployment process. It
+covers the release units, lifecycle, dry run, first 1.0.0 releases, staged
+bootstrap cleanup, routine releases, verification, failure behavior,
+release-gated deployment, rollback, and the owner-only settings that live
+outside the repository. The decision records are
+[ADR 0014](./adr/0014-release-management.md) and
+[ADR 0015](./adr/0015-deployment-and-hosting.md); the CI and required-check
 reference is [CI](./ci.md).
 
 ## Scope
 
-Release management is repository tooling and CI configuration only. It changes
-no application code, routing, API contract, or runtime dependency.
-
-**Deployment is explicitly out of scope.** This process creates published
-release records and immutable tags. A published release authorizes nothing
-beyond the release record itself. See
-[Deferred deployment follow-up](#deferred-deployment-follow-up).
+Release management is repository tooling and CI configuration. Publishing a
+component release creates a published release record and immutable component
+tag. Deployment is a separate, explicitly authorized step in the `Deploy`
+workflow: a published release (or an explicit `main`-only `workflow_dispatch`)
+is verified fail-closed and then waits for human approval in a protected
+production environment before any provider mutation. See
+[Deployment lifecycle and runbook](#deployment-lifecycle-and-runbook).
 
 ## Release units
 
@@ -221,17 +223,174 @@ After a release, confirm:
 Re-running the release workflow is safe and idempotent. Its concurrency group is
 non-cancelling, so a queued run does not cancel an in-progress release.
 
+## Deployment lifecycle and runbook
+
+Deployment is release-gated, fail-closed, component-isolated, and requires human
+approval. The repository configuration is in `.github/workflows/deploy.yml`,
+`frontend/wrangler.jsonc`, `frontend/public/_headers`, and `render.yaml`; the
+tools are under `scripts/deploy/`. Cloudflare Workers with static assets hosts
+the frontend and a Render Blueprint Web Service hosts the backend
+([ADR 0015](./adr/0015-deployment-and-hosting.md)).
+
+### Triggers
+
+| Trigger | Behavior |
+| --- | --- |
+| GitHub `release` event of type `published` for `frontend-vMAJOR.MINOR.PATCH` or `backend-vMAJOR.MINOR.PATCH` | Runs the matching `verify-*` then `deploy-*` path only. |
+| `workflow_dispatch` on `refs/heads/main` with `component` (`frontend`/`backend`) and exact published `tag` | Redeploy or rollback path; repeats verification and approval. |
+| Push, pull request, tag push, schedule, `develop`, topic branch, non-`main` dispatch | No deployment job runs. |
+| Release tag with non-component prefix or malformed semver | No provider call; verification fails closed or no job runs. |
+
+### Fail-closed release verification
+
+`verify-frontend` and `verify-backend` check out `main` with full history and
+tags (`fetch-depth: 0`, `fetch-tags: true`) and run
+`node scripts/deploy/verify-release.js`. Before approval, build, or provider
+mutation, verification requires all of:
+
+- event is `release` published or `workflow_dispatch` on `refs/heads/main`;
+- manual dispatch supplies both inputs, the component matches the tag prefix,
+  and the tag matches the requested exact tag;
+- tag matches `^<component>-v\d+\.\d+\.\d+$` (strict semver, no prerelease/build);
+- a published, non-draft, non-prerelease GitHub release exists for that exact
+  tag and its `tag_name` matches;
+- the tag resolves uniquely to one commit and is not shallow, with `origin/main`
+  available;
+- the tag commit is equal to or an ancestor of `origin/main` (so an older
+  published tag remains valid for rollback);
+- `package.json` and both root/`packages[""]` lockfile versions at the tag
+  commit equal the tag version;
+- no read/API/parse data is missing. Missing data never defaults to pass.
+
+The script exits `0` with JSON identity, `1` for verification failures with
+stable codes, and `2` for read/runtime errors. The verified `commit`, `tag`, and
+`version` become job outputs; deploy jobs check out that exact `commit`, never
+the branch tip. Verification never creates, moves, edits, or deletes tags or
+releases.
+
+### Protected-environment human approval
+
+`deploy-frontend` runs in protected GitHub environment `production-frontend` and
+`deploy-backend` in `production-backend`. Each environment is owner-configured
+with required human reviewers and deployment restricted to `main`. A rejected,
+timed-out, or missing approval performs no build artifact publication and no
+provider mutation; the previous deployment remains live. There is no
+auto-approval, bypass, or automatic promotion.
+
+### Credentials and secret isolation
+
+| Job | Environment | Allowed credentials/variables | Forbidden |
+| --- | --- | --- | --- |
+| `verify-*` | none | read-only `GITHUB_TOKEN` | Cloudflare/Render credentials |
+| `deploy-frontend` | `production-frontend` | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` secrets (step-scoped); public `VITE_API_BASE_URL`, `PRODUCTION_FRONTEND_ORIGIN` variables | Render credentials/backend env; provider tokens in the build or smoke step |
+| `deploy-backend` | `production-backend` | `RENDER_API_KEY` secret and `RENDER_SERVICE_ID` variable (step-scoped); public `PRODUCTION_BACKEND_URL`, `PRODUCTION_FRONTEND_ORIGIN` variables | Cloudflare credentials; `VITE_API_BASE_URL`; provider tokens in the build or smoke step |
+
+Each deploy job first runs a fail-closed credential preflight. Missing or empty
+`CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` (frontend) or
+`RENDER_API_KEY`/`RENDER_SERVICE_ID` (backend) fails before provider mutation,
+prints no values, and falls back to no broader credential. Frontend builds
+receive only the public `VITE_API_BASE_URL`; only public, non-sensitive `VITE_*`
+values may ever enter the build or browser bundle. Secret values are never
+committed, echoed, logged, written to artifacts, or exposed through job outputs.
+
+### Backend health-check contract
+
+`GET /api/health` is the Render health check path. It is unauthenticated and
+returns HTTP `200`, `Content-Type: application/json`, body exactly
+`{"status":"ok"}`, and `Cache-Control: no-store`, with no Open-Meteo, database,
+authentication, or secret access. Non-200, timeout, or invalid output prevents
+Render from promoting the new deploy, leaving the previous deploy serving.
+
+Backend production configuration fails fast at startup when
+`NODE_ENV=production` is not paired with exactly one exact HTTPS
+`CORS_ALLOWED_ORIGINS` origin (no wildcard, multiple origins, localhost, preview
+host, path, query, hash, userinfo, or trailing slash) and `TRUST_PROXY=true`.
+Allowed origins receive the exact `Access-Control-Allow-Origin` plus
+`Vary: Origin`; unknown origins receive no allow-origin header and still receive
+`Vary: Origin`.
+
+### Production origin placeholders
+
+Exact production domains and URLs are owner-managed values and are not
+committed. Before first deployment, configure these protected environment
+variables with real HTTPS values:
+
+- `PRODUCTION_FRONTEND_ORIGIN` — `https://<frontend-production-origin>`
+- `PRODUCTION_BACKEND_URL` — `https://<backend-production-origin>`
+- `VITE_API_BASE_URL` — the same public `https://<backend-production-origin>`
+  API base URL (or documented API base path prefix), with no secrets
+- `CORS_ALLOWED_ORIGINS` in Render — `https://<frontend-production-origin>`
+
+### SPA fallback and caching
+
+`frontend/wrangler.jsonc` publishes `./dist` as Worker static assets with
+`not_found_handling: single-page-application`, so direct navigation to any
+client-side route returns `index.html` with HTTP `200`. `frontend/public/_headers`
+sets `/assets/*` to `Cache-Control: public, max-age=31536000, immutable` and the
+catch-all HTML/SPA fallback to `Cache-Control: no-cache, must-revalidate`; the
+immutable asset rule is ordered first so hashed assets always win. No preview
+deployments or preview origins are configured.
+
+### Post-deploy verification
+
+After provider deployment, the workflow runs
+`node scripts/deploy/smoke-check.js --component <component>` with only protected
+public URLs:
+
+- **Frontend:** root and `/tasks` deep link return `200` HTML; HTML/fallback
+  cache headers include `no-cache` or `must-revalidate`; a referenced hashed
+  `/assets/*` asset returns `200` with `public`, `max-age >= 31536000`, and
+  `immutable`; the configured `VITE_API_BASE_URL` appears in built JavaScript.
+- **Backend:** `/api/health` returns `200`, JSON, exact body, and `no-store`;
+  the configured frontend origin receives the exact `Access-Control-Allow-Origin`
+  plus `Vary: Origin`; a disallowed/localhost origin receives no allow-origin
+  header and retains `Vary: Origin`.
+
+All checks are timeout-bounded and fail closed. Smoke steps never receive
+provider credentials.
+
+### Failure behavior and rollback
+
+- Provider credential or verification failures stop before approval, build, or
+  provider mutation.
+- Build failure stops before provider mutation.
+- Render health-check failure prevents promotion; the previous deployment stays
+  live.
+- On post-deploy smoke failure after a new version was published, the workflow
+  attempts provider restoration using the previously captured Cloudflare
+  deployment/version or Render active deploy ID, then always fails the job.
+- If automatic restoration is unavailable or fails, use the documented manual
+  rollback: restore the previous Cloudflare Worker version in Cloudflare, or
+  redeploy the previous live Render deploy via the Render dashboard/API.
+- Primary rollback (also works independently for each component): dispatch
+  `Deploy` on `main` with `component` and an older published tag whose commit is
+  still an ancestor of `main`. Verification, approval, and exact-tag-commit build
+  repeat; tags and releases are never modified.
+
+### Idempotent redeploy and retention
+
+Re-running the workflow for the same published tag, or dispatching the same
+component/tag on `main`, repeats the same verification, approval, exact-commit
+build, and smoke gates and serves the same artifact/behavior with no tag or
+release mutation. Concurrency groups `deploy-frontend-production` and
+`deploy-backend-production` use `cancel-in-progress: false`, serializing runs per
+component without cancelling an in-progress promotion. Published releases and
+component tags are retained immutably indefinitely; rollback never depends on
+expiring CI artifacts, and provider deployment/version history remains available
+per provider retention.
+
 ## Repository changes vs. owner-only settings
 
-The repository contains the workflow, configuration, hooks, tooling, tests, and
-this documentation. It **does not** and cannot configure GitHub protection,
-secrets, rulesets, or policies. The following are **owner-only external
-settings**. Nothing here is automated, and the repository makes no claim that it
-is.
+The repository contains the release and deploy workflows, `wrangler.jsonc`,
+`_headers`, `render.yaml`, verification/smoke/render-deploy tooling and offline
+tests, environment validation/examples, hooks, and documentation. It **does
+not** and cannot configure GitHub protection, environments, secrets, provider
+accounts, DNS, or policies. The following are **owner-only external settings**.
+Nothing here is automated, and the repository makes no claim that it is.
 
 ## Owner-only settings
 
-Configure these in GitHub by a repository owner:
+Configure these in GitHub and the provider dashboards by a repository owner:
 
 - **GitHub App and permissions:** create and install an App with Contents, Pull
   Requests, and Issues read/write access, and allow it to create component tags.
@@ -248,23 +407,28 @@ Configure these in GitHub by a repository owner:
 - **`main` merge policy:** allow merge commits and forbid auto-merge.
 - **Actions policy:** keep the default `GITHUB_TOKEN` read-only and permit only
   the actions in use (`actions/checkout`, `actions/setup-node`,
-  `actions/create-github-app-token`, `googleapis/release-please-action`).
+  `actions/create-github-app-token`, `googleapis/release-please-action`), plus
+  the pinned Wrangler CLI used by `Deploy`.
 - **Develop-only source rule:** document and enforce that every human pull
   request to `main` comes from `develop`, with the two Release Please head
   branches as the only exceptions. This feature does not add an automated
   source-branch validation workflow.
-
-## Deferred deployment follow-up
-
-Release-gated deployment is an explicit, **unapproved** follow-up — not part of
-this process. A future specification must first resolve:
-
-1. The hosting decision for frontend and backend.
-2. A health-check contract (backend endpoint and expected response).
-3. SPA fallback behavior for direct navigation to client-side routes.
-4. The production CORS policy and exact allowed frontend origin.
-5. Fail-closed release verification (published release, exact tag commit,
-   ancestry, and package version) before any build or deployment.
-
-Until that follow-up is approved, a published Walday release authorizes nothing
-beyond the release record itself.
+- **Protected deployment environments:** create `production-frontend` and
+  `production-backend` in GitHub with required human reviewers and deployment
+  restricted to `main`. Never enable auto-approval or bypass. Store the
+  `production-frontend` secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
+  and variables `VITE_API_BASE_URL`, `PRODUCTION_FRONTEND_ORIGIN`; store the
+  `production-backend` secret `RENDER_API_KEY` and variables
+  `RENDER_SERVICE_ID`, `PRODUCTION_BACKEND_URL`, `PRODUCTION_FRONTEND_ORIGIN`.
+  Record the real HTTPS production origins before first deployment (use the
+  documented placeholders until then).
+- **Cloudflare frontend setup:** owner-managed Cloudflare account, Worker name
+  (`walday` in `wrangler.jsonc`), custom domain/DNS,
+  least-privilege API token scoped to that account and Worker deployment, and
+  no preview deployments.
+- **Render backend setup:** create the Blueprint Web Service from `render.yaml`
+  with owner-chosen plan/region/workspace/service name; keep provider
+  auto-deploy off; set the single exact HTTPS `CORS_ALLOWED_ORIGINS` value
+  (`sync: false` in the Blueprint), `NODE_ENV=production`, `TRUST_PROXY=true`,
+  Node.js 24, and health check `/api/health`; keep secret values in Render
+  environment configuration and never commit them.

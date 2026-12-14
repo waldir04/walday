@@ -68,5 +68,34 @@ These documents must be reviewed as part of the Spec Kit workflow, not treated a
 - The required checks are `build`, `Validate PR title` (develop-only, notice elsewhere), and
   `Release bootstrap check`. Their protection and GitHub App settings are owner-only external
   settings, not repository automation.
-- Deployment is out of scope for release management. See [docs/release-management.md](docs/release-management.md)
-  and [docs/ci.md](docs/ci.md).
+
+### Deployment
+
+- Deployment is release-gated and separate from release creation. A published
+  component release, or an explicit `main`-only `workflow_dispatch` with
+  `component` and exact `tag`, runs `.github/workflows/deploy.yml`.
+- Deployment verification is fail-closed before approval, build, or provider
+  mutation: exact published non-draft non-prerelease release, immutable tag
+  resolving to one commit ancestor of `main`, and matching package/lockfile
+  versions at the tag commit. Never bypass verification or build a branch tip.
+- Production deployment needs human approval in protected GitHub environments
+  `production-frontend` / `production-backend`. Never add auto-approval, bypass
+  required checks or reviewers, or deploy preview environments.
+- Keep provider credentials isolated per component and step-scoped; never put
+  secrets in `VITE_*`, build artifacts, logs, outputs, or committed files. Only
+  public `VITE_API_BASE_URL` (valid absolute HTTPS in production) reaches the
+  frontend build.
+- Never move, edit, delete, recreate, or force-push component tags or releases
+  for deployment or rollback. Roll back by dispatching an older published tag on
+  `main`; provider restoration on smoke failure is an additional safety net.
+- Preserve existing backend routes/contracts except the additive
+  `GET /api/health`, production-strict CORS/config validation, SPA fallback and
+  cache headers, and post-deploy smoke contracts. Keep `npm run test:deploy`
+  offline and write-free.
+- Repository files cannot configure owner-only settings (Cloudflare/Render
+  accounts, plans, regions, domains/DNS, provider auto-deploy, protected
+  environments/reviewers, environment secrets/variables, tag rulesets, Actions
+  allowlist). Document them; do not claim they are automated.
+- See [docs/release-management.md](docs/release-management.md),
+  [docs/ci.md](docs/ci.md), and
+  [docs/adr/0015-deployment-and-hosting.md](docs/adr/0015-deployment-and-hosting.md).

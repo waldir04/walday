@@ -74,6 +74,59 @@ describe('backend security behavior', () => {
     expect(preflight.headers.get('Access-Control-Allow-Origin')).not.toBe('*')
   })
 
+  it('enforces exact production CORS allow/deny headers', async () => {
+    app = await bootApp({
+      config: {
+        NODE_ENV: 'production',
+        CORS_ALLOWED_ORIGINS: 'https://app.example.com',
+        TRUST_PROXY: 'true',
+      },
+      handler: () => jsonResponse({ status: 'ok' }),
+    })
+
+    const allowed = await fetch(`${app.baseUrl}/api/health`, {
+      headers: { Origin: 'https://app.example.com' },
+    })
+    expect(allowed.status).toBe(200)
+    expect(allowed.headers.get('Access-Control-Allow-Origin')).toBe(
+      'https://app.example.com',
+    )
+    expect(allowed.headers.get('Vary')).toContain('Origin')
+
+    const preflight = await fetch(`${app.baseUrl}/api/health`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'https://app.example.com',
+        'Access-Control-Request-Method': 'GET',
+      },
+    })
+    expect(preflight.status).toBe(204)
+    expect(preflight.headers.get('Access-Control-Allow-Origin')).toBe(
+      'https://app.example.com',
+    )
+    expect(preflight.headers.get('Access-Control-Allow-Methods')).toBe(
+      'GET, OPTIONS',
+    )
+    expect(preflight.headers.get('Access-Control-Allow-Headers')).toBe(
+      'Accept, Content-Type',
+    )
+    expect(preflight.headers.get('Vary')).toContain('Origin')
+
+    for (const origin of [
+      'http://localhost:5173',
+      'https://evil.example.com',
+      'https://preview.example.com',
+      '*',
+    ]) {
+      const denied = await fetch(`${app.baseUrl}/api/health`, {
+        headers: { Origin: origin },
+      })
+      expect(denied.status).toBe(200)
+      expect(denied.headers.get('Access-Control-Allow-Origin')).toBeNull()
+      expect(denied.headers.get('Vary')).toContain('Origin')
+    }
+  })
+
   it('enforces the 16 KB body limit', async () => {
     app = await bootApp({ handler: () => jsonResponse({}) })
     const response = await fetch(`${app.baseUrl}/api/weather`, {

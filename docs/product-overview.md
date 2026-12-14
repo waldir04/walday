@@ -469,8 +469,15 @@ The following decisions must be made through the appropriate specification and p
 - Weather API integration details.
 - Planning suggestion algorithms and detailed rules.
 - PWA offline behavior and synchronization.
-- Deployment and hosting configuration.
 - Detailed UI components and interaction specifications.
+
+**Resolved hosting decision:** deployment and hosting are no longer deferred.
+The frontend is hosted on Cloudflare Workers with static assets and the backend
+on a Render Web Service declared by a repository `render.yaml` Blueprint, with
+release-gated, fail-closed verification, protected production-environment human
+approval, component-isolated credentials, and documented rollback. The decision,
+policies, and rejected alternatives are recorded in
+[ADR 0015](adr/0015-deployment-and-hosting.md).
 
 The project constitution remains the authoritative source for engineering principles and architectural standards.
 

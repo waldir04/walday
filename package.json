@@ -23,6 +23,7 @@
     "test:backend": "npm --prefix backend run test",
     "test:coverage": "npm --prefix frontend run test:coverage && npm --prefix backend run test:coverage",
     "test:release": "node --test scripts/release/tests/*.test.js",
+    "test:deploy": "node --test scripts/deploy/tests/*.test.js",
     "release:validate": "node scripts/release/validate.js",
     "release:dry-run": "node scripts/release/dry-run.js",
     "build": "npm --prefix frontend run build && npm --prefix backend run build",
