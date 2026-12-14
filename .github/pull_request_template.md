@@ -1,50 +1,46 @@
 ## Summary
 
-<!-- One or two sentences describing the change and why it is needed. -->
+<!-- Briefly explain what this PR does and why. -->
 
-## Pull request title
+## Release impact
 
-Use a Conventional Commit title. Because this repository squash-merges topic
-pull requests into `develop`, the title becomes the commit subject that release
-automation reads.
+<!-- State which application and version this affects (for example "frontend" or "backend"),
+     or "none" for changes that do not ship an application build. Releases are created only by
+     merging Release Please Pull Requests. -->
 
-- Format: `<type>(<scope>): <subject>` (scope optional), for example
-  `feat(agenda): schedule a task from the day view`.
-- Valid types include `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`,
-  `ci`, `chore`, `style`, and `revert`.
-- Breaking change: put `!` in the title, for example
-  `feat(api)!: drop the legacy field`. A body-only `BREAKING CHANGE:` footer may
-  not survive a squash merge.
+- Application/version: none
 
-## Target branch
+## Changes
 
-- Topic pull requests target `develop` (squash merge).
-- Only `develop` is promoted to `main` (merge commit). Do not open a human pull
-  request to `main` from a topic branch.
-- Release Pull Requests are automation-owned and use the merge-commit policy.
+<!-- List the main changes introduced by this PR. -->
 
-## Tests
+-
 
-<!-- List the commands you ran and their result, for example: -->
+## Implementation Details
 
-- [ ] `npm run lint`
-- [ ] `npm run format:check`
-- [ ] `npm run typecheck`
-- [ ] `npm run test`
-- [ ] `npm run test:release` (when touching release tooling or configuration)
+<!-- Mention relevant technical decisions or implementation details. -->
 
-Describe any manual verification.
+-
 
-## Release notes
+## Testing
 
-- [ ] This change does not need a release on its own.
-- [ ] This change affects `frontend` and should appear in its changelog.
-- [ ] This change affects `backend` and should appear in its changelog.
-- [ ] This change is a breaking change (the title carries `!`).
+<!-- Describe the tests and quality checks performed. -->
 
-## Release Pull Request note
+- [ ] Unit tests
+- [ ] Integration tests (if applicable)
+- [ ] Build validation
+- [ ] Lint and type checking
 
-Automation-owned Release Pull Requests target `main`, update only one package's
-`package.json`, `package-lock.json`, `CHANGELOG.md`, and manifest entry, and must
-be human-merged after required checks pass. Do not auto-merge them. See
-[docs/release-management.md](../docs/release-management.md).
+## Screenshots
+
+<!-- Add screenshots or recordings when UI changes are involved.
+     Include before/after comparisons when relevant.
+     Remove this section if not applicable. -->
+
+## Checklist
+
+- [ ] Code follows project conventions.
+- [ ] Tests have been added or updated where necessary.
+- [ ] Documentation has been updated where necessary.
+- [ ] No unrelated changes are included.
+- [ ] All required quality checks pass.
