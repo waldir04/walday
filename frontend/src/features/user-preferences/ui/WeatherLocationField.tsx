@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next'
+import { useWeatherReadiness } from '@/entities/weather'
 import { usePreferencesController } from '../model/PreferencesRoot'
 import { composeLocationLabel } from '../model/locationResolver'
 import { Button } from '@/shared/ui/Button'
+import { WeatherReadinessNotice } from '@/shared/ui/WeatherReadinessNotice'
 
 function errorKey(code: string): string {
   switch (code) {
@@ -19,10 +21,12 @@ function errorKey(code: string): string {
 export function WeatherLocationField() {
   const { t } = useTranslation('preferences')
   const controller = usePreferencesController()
+  const readiness = useWeatherReadiness()
   const {
     draft,
     errors,
     locationStatus,
+    locationSearchPending,
     formattingLocale,
     pending,
     setLocationQuery,
@@ -33,6 +37,13 @@ export function WeatherLocationField() {
 
   const searching = locationStatus.status === 'loading'
   const queryInvalid = Boolean(errors.locationQuery)
+  const readinessNoticeState =
+    locationSearchPending &&
+    (readiness.status === 'waking' ||
+      readiness.status === 'failed' ||
+      readiness.status === 'offline')
+      ? readiness.status
+      : null
 
   return (
     <fieldset
@@ -93,8 +104,8 @@ export function WeatherLocationField() {
           />
           <Button
             variant="secondary"
-            disabled={pending || searching}
-            aria-busy={searching}
+            disabled={pending || searching || locationSearchPending}
+            aria-busy={searching || locationSearchPending}
             onClick={() => {
               void searchLocations()
             }}
@@ -123,27 +134,34 @@ export function WeatherLocationField() {
         ) : null}
       </div>
 
-      <div aria-live="polite" aria-atomic="true" className="min-h-6">
-        {locationStatus.status === 'empty' ? (
-          <p className="text-body text-text-muted">{t('location.empty')}</p>
-        ) : null}
-        {locationStatus.status === 'error' ? (
-          <div className="space-y-2">
-            <p className="text-body text-danger">
-              {t(errorKey(locationStatus.code))}
-            </p>
-            <Button
-              variant="secondary"
-              disabled={pending}
-              onClick={() => {
-                void searchLocations()
-              }}
-            >
-              {t('location.retry')}
-            </Button>
-          </div>
-        ) : null}
-      </div>
+      {readinessNoticeState ? (
+        <WeatherReadinessNotice
+          state={readinessNoticeState}
+          onRetry={readiness.retry}
+        />
+      ) : (
+        <div aria-live="polite" aria-atomic="true" className="min-h-6">
+          {locationStatus.status === 'empty' ? (
+            <p className="text-body text-text-muted">{t('location.empty')}</p>
+          ) : null}
+          {locationStatus.status === 'error' ? (
+            <div className="space-y-2">
+              <p className="text-body text-danger">
+                {t(errorKey(locationStatus.code))}
+              </p>
+              <Button
+                variant="secondary"
+                disabled={pending}
+                onClick={() => {
+                  void searchLocations()
+                }}
+              >
+                {t('location.retry')}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      )}
 
       {locationStatus.status === 'idle' &&
       locationStatus.candidates.length > 0 ? (

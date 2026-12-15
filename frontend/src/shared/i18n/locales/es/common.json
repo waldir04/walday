@@ -69,5 +69,13 @@
   "languageNames": {
     "en": "English",
     "es": "Español"
+  },
+  "weatherReadiness": {
+    "wakingTitle": "El servicio del clima de Walday se está iniciando",
+    "wakingBody": "Puede tardar hasta un minuto tras un periodo de inactividad. Puedes seguir usando el resto de Walday mientras tanto.",
+    "failure": "El servicio del clima no terminó de iniciarse. Puedes intentar de nuevo cuando quieras.",
+    "offlineTitle": "Estás sin conexión",
+    "offlineBody": "Los datos del clima no se pueden cargar sin conexión. Reconéctate y vuelve a intentarlo. Tus tareas y tu configuración siguen funcionando.",
+    "retry": "Intentar de nuevo"
   }
 }
