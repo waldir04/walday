@@ -121,7 +121,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          PREVIOUS="$(npx --yes wrangler@4.42.0 deployments list --json --config wrangler.jsonc | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const v=JSON.parse(s);const first=Array.isArray(v)?v[0]:v;const id=first&&(first.version_id||first.latest_version_id||first.id||(Array.isArray(first.versions)&&first.versions[0]&&first.versions[0].version_id));if(id)process.stdout.write(String(id));}catch{}})' || true)"
+          PREVIOUS="$(npx --yes wrangler@4.42.0 deployments list --json --config wrangler.jsonc | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const v=JSON.parse(s);const entries=Array.isArray(v)?v:(v&&Array.isArray(v.deployments)?v.deployments:[]);for(const raw of entries){const d=raw&&raw.deployment?raw.deployment:raw;const versions=Array.isArray(d&&d.versions)?d.versions:[];const active=versions.find(x=>x&&(x.percentage===100||x.percentage===undefined))||versions[0];const id=(active&&(active.version_id||active.id))||(d&&(d.version_id||d.latest_version_id));if(id){process.stdout.write(String(id));break;}}}catch{}})' || true)"
           if [ -n "$PREVIOUS" ]; then
             echo "previous_version=$PREVIOUS" >> "$GITHUB_OUTPUT"
           fi

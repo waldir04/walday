@@ -328,11 +328,16 @@ variables with real HTTPS values:
 
 `frontend/wrangler.jsonc` publishes `./dist` as Worker static assets with
 `not_found_handling: single-page-application`, so direct navigation to any
-client-side route returns `index.html` with HTTP `200`. `frontend/public/_headers`
-sets `/assets/*` to `Cache-Control: public, max-age=31536000, immutable` and the
-catch-all HTML/SPA fallback to `Cache-Control: no-cache, must-revalidate`; the
-immutable asset rule is ordered first so hashed assets always win. No preview
-deployments or preview origins are configured.
+client-side route returns `index.html` with HTTP `200`. A minimal
+`frontend/worker.js` entry forwards unmatched requests to the `ASSETS` binding so
+deploys always replace any pre-existing Worker script and apply the same SPA
+fallback behavior. `frontend/public/_headers` sets the catch-all HTML/SPA
+fallback to `Cache-Control: no-cache, must-revalidate` first, then overrides
+`/assets/*` with `! Cache-Control` followed by
+`Cache-Control: public, max-age=31536000, immutable`. Cloudflare joins headers
+from matching rules, so the detach directive is required for hashed assets to
+receive only the immutable cache policy; the narrow asset rule is ordered after
+the catch-all rule. No preview deployments or preview origins are configured.
 
 ### Post-deploy verification
 

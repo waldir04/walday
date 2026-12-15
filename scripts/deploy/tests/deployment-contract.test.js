@@ -47,11 +47,16 @@ function jobBlock(workflow, jobName) {
 
 test('frontend wrangler config publishes dist with SPA fallback and no secrets', () => {
   const wrangler = JSON.parse(stripJsonComments(read('frontend/wrangler.jsonc')));
+  assert.equal(wrangler.name, 'walday');
+  assert.equal(wrangler.main, './worker.js');
   assert.equal(wrangler.assets.directory, './dist');
+  assert.equal(wrangler.assets.binding, 'ASSETS');
   assert.equal(wrangler.assets.not_found_handling, 'single-page-application');
   const raw = stripJsonComments(read('frontend/wrangler.jsonc'));
   assert.doesNotMatch(raw, /api[_-]?token|account[_-]?id\s*:\s*["'][0-9a-f]{16,}/i);
   assert.doesNotMatch(raw, /preview/i);
+  const worker = read('frontend/worker.js');
+  assert.match(worker, /env\.ASSETS\.fetch\(request\)/);
 });
 
 test('frontend headers apply immutable one-year caching to assets and no-cache to HTML', () => {
@@ -60,14 +65,17 @@ test('frontend headers apply immutable one-year caching to assets and no-cache t
   const catchAllIndex = headers.search(/^\/\*$/m);
   assert.notEqual(assetsIndex, -1);
   assert.notEqual(catchAllIndex, -1);
-  assert.ok(assetsIndex < catchAllIndex, '/assets/* rule must precede /*');
-  assert.match(
-    headers,
-    /\/assets\/\*[\s\S]*Cache-Control:\s*public,\s*max-age=31536000,\s*immutable/,
+  assert.ok(
+    catchAllIndex < assetsIndex,
+    '/* rule must precede the narrower /assets/* override',
   );
   assert.match(
     headers,
-    /^\/\*$[\s\S]*Cache-Control:\s*no-cache,\s*must-revalidate/m,
+    /^\/\*$[\s\S]*?Cache-Control:\s*no-cache,\s*must-revalidate/m,
+  );
+  assert.match(
+    headers,
+    /\/assets\/\*[\s\S]*! Cache-Control[\s\S]*Cache-Control:\s*public,\s*max-age=31536000,\s*immutable/,
   );
 });
 
@@ -382,6 +390,7 @@ test('deploy workflow supports idempotent redeploy and provider restoration on s
     deployFrontend,
     /Capture current Cloudflare deployment[\s\S]*previous_version/,
   );
+  assert.match(deployFrontend, /versions[\s\S]*version_id/);
   assert.match(
     deployFrontend,
     /if:\s*failure\(\) && steps\.smoke\.outcome == 'failure' && steps\.capture\.outputs\.previous_version != ''/,
