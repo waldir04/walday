@@ -1,0 +1,49 @@
+name: Validate PR Source Branch
+
+on:
+  pull_request:
+    types: [opened, reopened, edited, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-pr-source-branch:
+    name: Validate PR Source Branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate pull request source branch
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+
+          escape_workflow_command() {
+            local value=$1
+            value=${value//%/%25}
+            value=${value//$'\r'/%0D}
+            value=${value//$'\n'/%0A}
+            printf '%s' "$value"
+          }
+
+          head_ref=${HEAD_REF:-}
+          base_ref=${BASE_REF:-}
+          head_escaped=$(escape_workflow_command "$head_ref")
+          base_escaped=$(escape_workflow_command "$base_ref")
+
+          if [[ "$base_ref" == "main" ]]; then
+            case "$head_ref" in
+              develop|release-please--branches--main--components--frontend|release-please--branches--main--components--backend)
+                printf "Validated pull request source branch: source '%s' -> target '%s'\n" "$head_escaped" "$base_escaped"
+                ;;
+              *)
+                printf "::error::Invalid pull request source branch relationship: source '%s' -> target '%s'. Pull requests targeting 'main' must originate from 'develop' or an exact Release Please head branch.\n" "$head_escaped" "$base_escaped"
+                exit 1
+                ;;
+            esac
+          elif [[ "$base_ref" == "develop" ]]; then
+            printf "::notice::Pull request source-branch restriction applies only to pull requests targeting 'main'. Source '%s' -> target '%s' is allowed.\n" "$head_escaped" "$base_escaped"
+          else
+            printf "::notice::Pull request source-branch restriction applies to pull requests targeting 'main'. Source '%s' -> target '%s' is not restricted.\n" "$head_escaped" "$base_escaped"
+          fi

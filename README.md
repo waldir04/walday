@@ -233,13 +233,14 @@ walday/
 │   │   └── server.ts            process entry point
 │   └── tests/                   route, provider, cache, and error tests
 ├── scripts/deploy/              dependency-free verification, smoke, and Render deploy tooling
+├── scripts/governance/          dependency-free offline PR source-branch validation tests
 ├── render.yaml                  Render Blueprint for the backend web service
 ├── docs/
 │   ├── product-overview.md      product vision, scope, rules, and UX requirements
 │   └── adr/                     architecture decision records (including ADR 0015)
-├── specs/                       Spec Kit feature artifacts (001–011)
+├── specs/                       Spec Kit feature artifacts (001–013)
 ├── .specify/                    project constitution and specification templates
-├── .github/workflows/           CI and the release-gated Deploy workflow
+├── .github/workflows/           CI, PR validation, release, and deployment workflows
 ├── .husky/                      local Git hooks
 ├── AGENTS.md                    repository working instructions
 ├── .nvmrc                       pinned Node.js version
@@ -394,6 +395,7 @@ Run from the repository root:
 | `npm run test:coverage` | Run both suites with coverage thresholds. |
 | `npm run test:release` | Run the dependency-free `node:test` release tooling suites. |
 | `npm run test:deploy` | Run the offline, write-free deployment tooling and contract suites. |
+| `npm run test:governance` | Run the offline, write-free PR source-branch workflow and contract suites. |
 | `npm run release:validate` | Validate the release configuration and manifest. |
 | `npm run release:dry-run` | Run the read-only Release Please dry run against `develop` (requires a read-capable token). |
 | `npm run build` | Build the frontend and backend. |
@@ -439,11 +441,16 @@ Run from the repository root with the root scripts, or from `backend/` directly:
 - Pre-commit: lint-staged with ESLint and Prettier on staged files, plus formatting checks.
 - Commit-msg: commitlint using the single root `commitlint.config.js` grammar.
 - Pre-push: release tooling tests, backend type checking, both test suites with coverage, and build validation.
-- CI runs clean installs followed by `test:release`, `lint`, `format:check`,
-  `typecheck:backend`, `test:coverage`, and `build` on Node 24. The coverage step
-  runs both test suites once; the frontend build covers its typecheck.
-- Pull requests also run the required `Validate PR title` and
-  `Release bootstrap check` workflows.
+- CI runs clean installs followed by `test:release`, `test:deploy`,
+  `test:governance`, `lint`, `format:check`, `typecheck:backend`,
+  `test:coverage`, and `build` on Node 24. The coverage step runs both test
+  suites once; the frontend build covers its typecheck.
+- Pull requests targeting `main` also run `Validate PR Source Branch`, which
+  allows only `develop` and the two exact Release Please head branches and fails
+  closed otherwise; `develop` and other bases succeed with a notice. Pull
+  requests also run `Validate PR title` and `Release bootstrap check`.
+  Selecting these as required checks and configuring branch protection are
+  owner-only GitHub settings.
 
 If the hooks do not run, reinstall root dependencies with `npm ci` and verify the files in `.husky/`.
 CI is authoritative; hooks are a local convenience.
@@ -451,9 +458,23 @@ CI is authoritative; hooks are a local convenience.
 ### Release process
 
 Walday publishes independently versioned `frontend-vX.Y.Z` and `backend-vX.Y.Z`
-releases from `main` with Release Please. Topic pull requests are squash-merged
-into `develop` with Conventional Commit titles, `develop` is merge-committed into
-`main`, and a human merges each automation-owned Release Pull Request. A
+releases from `main` with Release Please. New human branches follow the
+documented `<prefix>/<kebab-case-description>` naming policy (see
+[Release Management](docs/release-management.md#branch-naming-policy)):
+allowed prefixes are `feature/` (alias `feat/`), `bugfix/` (alias `fix/`),
+`hotfix/`, `chore/`, `docs/`, `refactor/`, `test/`, and `release/` (`feature/`
+and `bugfix/` canonical); slugs match `^[a-z0-9]+(?:-[a-z0-9]+)*$` (examples
+`feature/012-task-reminders`, `bugfix/045-fix-agenda-timezone`,
+`docs/013-update-release-runbook`); reserved `main`, `develop`,
+`release-please--branches--main--components--frontend`, and
+`release-please--branches--main--components--backend` are exempt and legacy
+branches are never renamed;
+branch prefixes do not replace Conventional Commits; Spec Kit's static
+`feature/{number}-{slug}` template cannot choose a prefix by change type
+(contributors choose other prefixes manually or via `GIT_BRANCH_NAME`). Topic
+pull requests are squash-merged into `develop` with Conventional Commit titles,
+`develop` is merge-committed into `main`, and a human merges each
+automation-owned Release Pull Request. A
 published release (or an explicit `main`-only manual dispatch) runs the
 release-gated `Deploy` workflow: verification is fail-closed, the matching
 component builds from the exact tag commit, deployment waits for protected
@@ -512,7 +533,7 @@ standard. The main expectations are:
   settings.
 - [CI and Required Checks](docs/ci.md) — workflows, triggers, and required status checks.
 - [Feature Specifications](specs/) — Spec Kit specifications, plans, data models, contracts, and
-  quickstarts for features 001–011.
+  quickstarts for features 001–013.
 - [Weather Integration Quickstart](specs/007-weather-integration/quickstart.md) — backend
   configuration, run instructions, API smoke checks, and validation scenarios.
 - [Frontend Foundation Quickstart](specs/001-initial-app-foundation/quickstart.md) — frontend

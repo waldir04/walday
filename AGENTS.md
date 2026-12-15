@@ -44,6 +44,35 @@ These documents must be reviewed as part of the Spec Kit workflow, not treated a
 - Report only checks that were actually run; leave the rest unchecked and say
   why (for example, no application source changed).
 
+### Branch naming
+
+- Use `<prefix>/<kebab-case-description>` for new human-created branches.
+- Allowed prefixes: `feature/` (alias `feat/`), `bugfix/` (alias `fix/`),
+  `hotfix/`, `chore/`, `docs/`, `refactor/`, `test/`, and `release/`.
+  `feature/` and `bugfix/` are the recommended canonical spellings; `feat/` and
+  `fix/` are accepted aliases.
+- Slugs use only lowercase letters, digits, and single hyphens matching
+  `^[a-z0-9]+(?:-[a-z0-9]+)*$`; no spaces, underscores, uppercase letters,
+  double slashes, trailing slashes, leading/trailing hyphens, or consecutive
+  hyphens.
+- Examples: `feature/012-task-reminders`, `bugfix/045-fix-agenda-timezone`,
+  `docs/013-update-release-runbook`.
+- Reserved branches `main`, `develop`,
+  `release-please--branches--main--components--frontend`, and
+  `release-please--branches--main--components--backend` are exempt. Branches
+  created before this policy are legacy and remain valid; never rename or delete
+  existing branches automatically.
+- Branch prefixes do not replace Conventional Commits for commit messages or
+  pull request titles.
+- `hotfix/` and `release/` are branch-name namespaces for new human work only;
+  they do not change release channels or release/deployment automation.
+- Spec Kit's tracked template is `feature/{number}-{slug}` (supported tokens
+  `{author}`, `{app}`, `{number}`, `{slug}`; it must include `{number}`, `{slug}`
+  must not appear before `{number}`, and the final path segment must start with
+  `{number}-`). Static templates cannot choose a prefix by change type;
+  contributors creating other change types choose the documented prefix manually
+  (or via `GIT_BRANCH_NAME`).
+
 ### Branches and merges
 
 - `develop` is the integration branch; `main` is the release branch.
@@ -54,6 +83,15 @@ These documents must be reviewed as part of the Spec Kit workflow, not treated a
   exceptions are the two Release Please head branches
   `release-please--branches--main--components--frontend` and
   `release-please--branches--main--components--backend`.
+- The automated `Validate PR Source Branch` check enforces this rule on pull request events
+  `opened`, `reopened`, `edited`, and `synchronize`. Pull requests targeting `main` from any other
+  head (including empty, case, whitespace, prefix/suffix, or fork variants) fail closed with an error
+  naming the invalid source and target relationship. Pull requests targeting `develop` succeed with
+  a notice that the restriction applies to pull requests targeting `main`; other or empty bases
+  succeed with an explicit notice. The workflow is read-only (`contents: read`), with no checkout,
+  no network calls, no write permissions, no App token, no secrets, and no PR mutations. Enabling
+  `Validate PR Source Branch` as a required check and configuring branch protection are owner-only
+  GitHub settings, not repository automation.
 - Never auto-merge a Release Pull Request, bypass required checks, or move/delete/recreate a
   component tag.
 - After a release, back-merge `main` into `develop` to keep versions and changelogs aligned.
@@ -65,9 +103,11 @@ These documents must be reviewed as part of the Spec Kit workflow, not treated a
   nothing; verify with `git ls-remote` and `git tag --list`.
 - The 1.0.0 bootstrap cleanup is staged per package: remove a package's `release-as` in a reviewed
   change after its first release and before re-evaluating the other package's Release Pull Request.
-- The required checks are `build`, `Validate PR title` (develop-only, notice elsewhere), and
-  `Release bootstrap check`. Their protection and GitHub App settings are owner-only external
-  settings, not repository automation.
+- The required checks are `build`, `Validate PR Source Branch` (applies to pull requests targeting
+  `main`; success-with-notice on `develop`/other bases), `Validate PR title` (develop-only, notice
+  elsewhere), and `Release bootstrap check`. Existing check names remain unchanged. Selecting them
+  as required, branch protection, and GitHub App settings are owner-only external settings, not
+  repository automation.
 
 ### Deployment
 
