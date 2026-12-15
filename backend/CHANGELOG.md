@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1](https://github.com/waldir04/walday/compare/backend-v1.0.0...backend-v1.0.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **backend:** accept exact Cloudflare default origins in production CORS ([#8](https://github.com/waldir04/walday/issues/8)) ([93dcdd9](https://github.com/waldir04/walday/commit/93dcdd99a2d258d7bc9d626c97bf3dbe08ed2bbc))
+* **backend:** accept exact Cloudflare default origins in production CORS ([#8](https://github.com/waldir04/walday/issues/8)) ([25254f4](https://github.com/waldir04/walday/commit/25254f4698b4bc296814b8d51bd1eb6a02d1bfa4))
+
 ## 1.0.0 (2026-12-15)
 
 
