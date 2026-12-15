@@ -202,14 +202,17 @@ export function evaluateFrontendSmoke(facts) {
       maxAge !== null &&
       maxAge >= MIN_ASSET_CACHE_AGE_SECONDS &&
       directives.has('public') &&
-      directives.has('immutable')
+      directives.has('immutable') &&
+      !directives.has('no-cache') &&
+      !directives.has('no-store') &&
+      !directives.has('must-revalidate')
     );
   });
   addCheck(
     checks,
     'frontend-asset-cache',
     references.length > 0 && assetCachePass,
-    'Hashed assets require public, max-age >= 31536000, immutable.',
+    'Hashed assets require public, max-age >= 31536000, immutable without no-cache/no-store/must-revalidate.',
   );
 
   const expectedApi = facts.expectedApiBaseUrl;
