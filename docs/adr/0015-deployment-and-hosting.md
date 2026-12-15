@@ -55,7 +55,10 @@ contract without exposing secrets to the browser bundle or logs.
 - `NODE_ENV=production` activates strict backend configuration validation:
   exactly one exact HTTPS `CORS_ALLOWED_ORIGINS` origin (rejecting empty,
   multiple, wildcard, non-HTTPS, path/query/hash/userinfo, trailing slash,
-  localhost/loopback, and preview hosts) and `TRUST_PROXY=true`. Responses always
+  localhost/loopback, and preview-labelled hosts) and `TRUST_PROXY=true`. Exact
+  Cloudflare default origins such as `https://walday.<subdomain>.workers.dev` or
+  `https://walday.pages.dev` are valid when configured as that single production
+  origin; preview-labelled hosts remain rejected. Responses always
   include `Vary: Origin`; only the exact allowed origin receives
   `Access-Control-Allow-Origin`. Development/test keep the documented localhost
   fallback and comma-separated allowlist.
@@ -162,8 +165,11 @@ configured outside the repository and never claimed as automated.
   verification, protected-environment approval, and exact-commit gating.
 - **Tag-mutating rollback:** moving, deleting, or recreating tags violated the
   immutable release invariant and feature 010's release rules.
-- **Wildcard CORS:** `*` and preview origins are rejected in production; the
-  backend accepts exactly one configured exact HTTPS frontend origin.
+- **Wildcard CORS:** `*` and preview-labelled origins are rejected in production;
+  the backend accepts exactly one configured exact HTTPS frontend origin.
+  Cloudflare's default `*.workers.dev` / `*.pages.dev` production origins are
+  accepted when explicitly configured as that exact origin; they are not
+  treated as previews by hostname suffix.
 - **Preview deployments:** preview environments, hosts, workflows, and origins
   are out of scope and rejected to keep production-only credentials and CORS
   simple and safe.
