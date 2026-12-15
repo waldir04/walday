@@ -20,12 +20,12 @@
 
 Activated when `NODE_ENV=production`:
 
-- `CORS_ALLOWED_ORIGINS` must be set to exactly one exact HTTPS origin (no path/query/hash/userinfo, no trailing slash mismatch); reject empty, multiple, wildcard `*`, non-HTTPS/malformed, localhost (`localhost`, `*.localhost`, `127.0.0.1`, `::1`), and preview origins (preview-labelled host or `.pages.dev`/`.workers.dev` preview hosts).
+- `CORS_ALLOWED_ORIGINS` must be set to exactly one exact HTTPS origin (no path/query/hash/userinfo, no trailing slash mismatch); reject empty, multiple, wildcard `*`, non-HTTPS/malformed, localhost (`localhost`, `*.localhost`, `127.0.0.1`, `::1`), and preview-labelled hosts (a `preview` label, or labels beginning `preview-`/ending `-preview`). Exact Cloudflare default hosting origins such as `https://walday.<subdomain>.workers.dev` or `https://walday.pages.dev` are accepted when configured as the single production origin.
 - `TRUST_PROXY` must be `true` in production; configuration fails fast at startup otherwise.
 - Development/test retain documented defaults/localhost fallback (`http://localhost:5173`) and existing comma-separated allowlist behavior.
 - Responses always set `Vary: Origin`.
 - Request from exact allowed origin: `Access-Control-Allow-Origin: <origin>`; `Access-Control-Allow-Methods: GET, OPTIONS`; `Access-Control-Allow-Headers: Accept, Content-Type`; `OPTIONS` returns `204`.
-- Request from any other origin (unknown, localhost, preview, `*` attempt): no `Access-Control-Allow-Origin` header; `Vary: Origin` still present.
+- Request from any other origin (unknown, localhost, preview-labelled, `*` attempt): no `Access-Control-Allow-Origin` header; `Vary: Origin` still present.
 - Missing/invalid production configuration fails startup fast before serving traffic; error messages identify variables without echoing values.
 
 ## Frontend SPA fallback and caching

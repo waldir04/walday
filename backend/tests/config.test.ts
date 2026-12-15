@@ -44,6 +44,22 @@ describe('backend configuration', () => {
     expect(config.TRUST_PROXY).toBe(true)
   })
 
+  it('accepts exact Cloudflare default hosting origins in production', () => {
+    for (const origin of [
+      'https://walday.workers.dev',
+      'https://walday.waldir04.workers.dev',
+      'https://walday.pages.dev',
+    ]) {
+      const config = parseConfig({
+        NODE_ENV: 'production',
+        CORS_ALLOWED_ORIGINS: origin,
+        TRUST_PROXY: 'true',
+      })
+      expect(config.CORS_ALLOWED_ORIGINS).toEqual([origin])
+      expect(config.TRUST_PROXY).toBe(true)
+    }
+  })
+
   it('fails fast for invalid NODE_ENV without echoing values', () => {
     try {
       parseConfig({ NODE_ENV: 'staging-secret-value' })
@@ -93,16 +109,16 @@ describe('backend configuration', () => {
     }
   })
 
-  it('rejects localhost, loopback, and preview origins in production', () => {
+  it('rejects localhost, loopback, and preview-labelled origins in production', () => {
     const rejectedHosts = [
       'https://localhost',
       'https://app.localhost',
       'https://127.0.0.1',
       'https://[::1]',
       'https://preview.example.com',
+      'https://preview.walday.workers.dev',
       'https://app-preview.example.com',
-      'https://walday.pages.dev',
-      'https://walday.workers.dev',
+      'https://preview-app.example.com',
     ]
 
     for (const origin of rejectedHosts) {

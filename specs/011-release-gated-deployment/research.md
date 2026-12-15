@@ -66,7 +66,7 @@ All `NEEDS CLARIFICATION` items from the specification are resolved in the spec'
     - it contains multiple origins (production allows exactly one);
     - the origin is `*` or not a well-formed absolute HTTPS origin;
     - the origin has a path/query/hash/userinfo or is not an exact origin;
-    - the origin is localhost (`localhost`, `*.localhost`, `127.0.0.1`, `::1`) or a preview origin (hostname with a `preview` label/prefix or known preview host suffixes `.pages.dev`/`.workers.dev` — documented explicitly);
+    - the origin is localhost (`localhost`, `*.localhost`, `127.0.0.1`, `::1`) or a preview-labelled host (`preview` label, or labels beginning `preview-`/ending `-preview`). Exact Cloudflare default hosting origins such as `https://walday.<subdomain>.workers.dev` or `https://walday.pages.dev` are accepted as the configured single production origin — documented explicitly;
     - `TRUST_PROXY` is not `true` (Render proxy trust is required in production).
   - Validation error messages identify variable names/issues without echoing raw values, preserving secret-safety expectations.
   - Existing `backend/src/middleware/cors.ts` already applies exact allowlist matching, `Vary: Origin`, and no allow-origin for unknown origins; keep it and add production-config tests around it.
