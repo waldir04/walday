@@ -28,8 +28,11 @@ contract without exposing secrets to the browser bundle or logs.
   `assets.not_found_handling: "single-page-application"`). No custom Worker
   runtime script and no secrets are committed.
 - **Backend:** A Render Web Service declared by repository-root `render.yaml`
-  (`rootDir: backend`, `runtime: node`, Node.js 24 from `.nvmrc`, existing
-  `npm ci` + `npm run build` and `npm start`, `healthCheckPath: /api/health`,
+  (`rootDir: backend`, `runtime: node`, Node.js 24 from `.nvmrc`,
+  `npm ci --include=dev && npm run build && npm prune --omit=dev` because
+  `NODE_ENV=production` omits devDependencies by default and the TypeScript
+  compiler is needed during build only, and `npm start`,
+  `healthCheckPath: /api/health`,
   `autoDeploy: false`, `NODE_ENV=production`, `TRUST_PROXY=true`, and owner-supplied
   non-synced `CORS_ALLOWED_ORIGINS`).
 - Provider accounts, plans, regions, workspace/service names, custom domains,

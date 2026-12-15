@@ -98,7 +98,10 @@ test('render blueprint declares one non-secret backend web service with health g
   assert.match(render, /type:\s*web/);
   assert.match(render, /rootDir:\s*backend/);
   assert.match(render, /runtime:\s*node/);
-  assert.match(render, /buildCommand:\s*npm ci && npm run build/);
+  assert.match(
+    render,
+    /buildCommand:\s*npm ci --include=dev && npm run build && npm prune --omit=dev/,
+  );
   assert.match(render, /startCommand:\s*npm start/);
   assert.match(render, /healthCheckPath:\s*\/api\/health/);
   assert.match(render, /autoDeploy:\s*false/);
