@@ -96,14 +96,8 @@ function getProductionOriginProblem(value: string): string | null {
       label.startsWith('preview-') ||
       label.endsWith('-preview'),
   )
-  if (
-    isPreviewLabel ||
-    hostname === 'pages.dev' ||
-    hostname.endsWith('.pages.dev') ||
-    hostname === 'workers.dev' ||
-    hostname.endsWith('.workers.dev')
-  ) {
-    return 'must not allow preview origins in production.'
+  if (isPreviewLabel) {
+    return 'must not allow preview-labelled origins in production.'
   }
 
   return null

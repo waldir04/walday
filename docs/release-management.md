@@ -303,9 +303,12 @@ Render from promoting the new deploy, leaving the previous deploy serving.
 
 Backend production configuration fails fast at startup when
 `NODE_ENV=production` is not paired with exactly one exact HTTPS
-`CORS_ALLOWED_ORIGINS` origin (no wildcard, multiple origins, localhost, preview
-host, path, query, hash, userinfo, or trailing slash) and `TRUST_PROXY=true`.
-Allowed origins receive the exact `Access-Control-Allow-Origin` plus
+`CORS_ALLOWED_ORIGINS` origin (no wildcard, multiple origins, localhost,
+preview-labelled host, path, query, hash, userinfo, or trailing slash) and
+`TRUST_PROXY=true`. Exact Cloudflare default hosting origins such as
+`https://walday.<subdomain>.workers.dev` or `https://walday.pages.dev` are valid
+when configured as the single production origin; preview-labelled hosts remain
+rejected. Allowed origins receive the exact `Access-Control-Allow-Origin` plus
 `Vary: Origin`; unknown origins receive no allow-origin header and still receive
 `Vary: Origin`.
 
