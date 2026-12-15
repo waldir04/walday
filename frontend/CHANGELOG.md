@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.0](https://github.com/waldir04/walday/compare/frontend-v1.0.1...frontend-v1.1.0) (2026-12-15)
+
+
+### Features
+
+* **frontend:** add weather cold-start readiness gate ([#14](https://github.com/waldir04/walday/issues/14)) ([397970b](https://github.com/waldir04/walday/commit/397970bd9f9808c6c3f7cd7760c84e63b6f71eea))
+* **frontend:** improve Home weather card hierarchy and forecast labels ([#16](https://github.com/waldir04/walday/issues/16)) ([35b4f7e](https://github.com/waldir04/walday/commit/35b4f7e46a4e8908d027900953c59b3b711b37f7))
+
 ## [1.0.1](https://github.com/waldir04/walday/compare/frontend-v1.0.0...frontend-v1.0.1) (2026-12-15)
 
 
