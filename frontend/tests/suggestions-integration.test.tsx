@@ -1087,16 +1087,33 @@ describe('weather influence on Home (US3)', () => {
     )
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => ({
-        ok: true,
-        json: async () => ({
-          units: 'metric',
-          retrievedAt: '2026-11-18T08:00:00.000Z',
-          observedAt: '2026-11-18T07:50:00.000Z',
-          current: null,
-          hourly,
-        }),
-      })),
+      vi.fn(async (input: unknown) => {
+        const url =
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : ((input as { url?: string }).url ?? '')
+        if (url.endsWith('/api/health')) {
+          return new Response(JSON.stringify({ status: 'ok' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        return new Response(
+          JSON.stringify({
+            units: 'metric',
+            retrievedAt: '2026-11-18T08:00:00.000Z',
+            observedAt: '2026-11-18T07:50:00.000Z',
+            current: null,
+            hourly,
+          }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        )
+      }),
     )
 
     seedTasks([

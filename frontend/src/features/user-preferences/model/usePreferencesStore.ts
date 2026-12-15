@@ -15,6 +15,10 @@ import {
   type RevisionBaseline,
   type UserPreferences,
 } from '@/entities/preferences'
+import {
+  useWeatherReadiness,
+  type LocationSearchIntent,
+} from '@/entities/weather'
 import { getTimeZone as readTimeZone } from '@/shared/lib/dateTimeFormat'
 import { applyLanguage } from '@/shared/i18n'
 import {
@@ -82,6 +86,7 @@ interface PreferencesState {
   replacePromptOpen: boolean
   errors: PreferenceDraftErrors
   locationStatus: LocationSearchStatus
+  locationSearchPending: boolean
 }
 
 function fieldsFromLoad(result: PreferenceLoadResult): PreferenceField[] {
@@ -117,6 +122,7 @@ function initialState(
         replacePromptOpen: false,
         errors: {},
         locationStatus: { status: 'idle', candidates: [] },
+        locationSearchPending: false,
       }
     case 'restored':
       return {
@@ -137,6 +143,7 @@ function initialState(
         replacePromptOpen: false,
         errors: {},
         locationStatus: { status: 'idle', candidates: [] },
+        locationSearchPending: false,
       }
     case 'partial': {
       const fields = fieldsFromLoad(loaded)
@@ -155,6 +162,7 @@ function initialState(
         replacePromptOpen: false,
         errors: {},
         locationStatus: { status: 'idle', candidates: [] },
+        locationSearchPending: false,
       }
     }
     case 'corrupt':
@@ -171,6 +179,7 @@ function initialState(
         replacePromptOpen: false,
         errors: {},
         locationStatus: { status: 'idle', candidates: [] },
+        locationSearchPending: false,
       }
     case 'migration-failed':
       return {
@@ -186,6 +195,7 @@ function initialState(
         replacePromptOpen: false,
         errors: {},
         locationStatus: { status: 'idle', candidates: [] },
+        locationSearchPending: false,
       }
     case 'unsupported':
       return {
@@ -204,6 +214,7 @@ function initialState(
         replacePromptOpen: false,
         errors: {},
         locationStatus: { status: 'idle', candidates: [] },
+        locationSearchPending: false,
       }
     case 'unavailable':
       return {
@@ -222,6 +233,7 @@ function initialState(
         replacePromptOpen: false,
         errors: {},
         locationStatus: { status: 'idle', candidates: [] },
+        locationSearchPending: false,
       }
   }
 }
@@ -275,6 +287,38 @@ export function usePreferencesStore(deps?: PreferencesStoreDependencies) {
     }
   }, [deps?.timeZone])
   const resolver = deps?.resolver
+
+  const readiness = useWeatherReadiness()
+  const readinessRef = useRef(readiness)
+  useEffect(() => {
+    readinessRef.current = readiness
+  }, [readiness])
+
+  const searchIntentRef = useRef<{
+    id: string
+    abandon: () => void
+    generation: number
+  } | null>(null)
+  const searchGenerationRef = useRef(0)
+  const searchSequenceRef = useRef(0)
+  const aliveRef = useRef(true)
+
+  useEffect(() => {
+    aliveRef.current = true
+    return () => {
+      aliveRef.current = false
+      searchGenerationRef.current += 1
+      searchIntentRef.current?.abandon()
+      searchIntentRef.current = null
+    }
+  }, [])
+
+  const abandonPendingSearch = useCallback(() => {
+    searchGenerationRef.current += 1
+    const pending = searchIntentRef.current
+    searchIntentRef.current = null
+    pending?.abandon()
+  }, [])
 
   const [state, setState] = useState<PreferencesState>(() => initialState(deps))
   const stateRef = useRef(state)
@@ -332,49 +376,31 @@ export function usePreferencesStore(deps?: PreferencesStoreDependencies) {
   const setLocationQuery = useCallback(
     (locationQuery: string) => {
       const before = stateRef.current
+      abandonPendingSearch()
       commit({
         ...before,
         draft: { ...before.draft, locationQuery },
         errors: {},
         locationStatus: { status: 'idle', candidates: [] },
+        locationSearchPending: false,
       })
     },
-    [commit],
+    [commit, abandonPendingSearch],
   )
 
-  async function searchLocations(): Promise<void> {
-    const before = stateRef.current
-    const query = before.draft.locationQuery.trim()
-    if (!validateLocationQuery(query)) {
-      commit({
-        ...before,
-        errors: { locationQuery: 'validation.locationQueryInvalid' },
-        locationStatus: { status: 'idle', candidates: [] },
-      })
+  async function executeLocationSearch(
+    query: string,
+    language: LocationSearchIntent['language'],
+    generation: number,
+    activeResolver: NonNullable<typeof resolver>,
+  ): Promise<void> {
+    const opening = stateRef.current
+    commit({ ...opening, locationSearchPending: false })
+
+    const result = await activeResolver.resolve(query, { language })
+    if (!aliveRef.current || generation !== searchGenerationRef.current) {
       return
     }
-
-    if (!resolver) {
-      commit({
-        ...before,
-        locationStatus: {
-          status: 'error',
-          code: 'LOCATION_SERVICE_UNAVAILABLE',
-          candidates: [],
-        },
-      })
-      return
-    }
-
-    commit({
-      ...before,
-      errors: {},
-      locationStatus: { status: 'loading', candidates: [] },
-    })
-
-    const result = await resolver.resolve(query, {
-      language: resolution.language,
-    })
     const current = stateRef.current
 
     if (!result.ok) {
@@ -385,6 +411,7 @@ export function usePreferencesStore(deps?: PreferencesStoreDependencies) {
           code: result.code,
           candidates: [],
         },
+        locationSearchPending: false,
       })
       return
     }
@@ -399,7 +426,94 @@ export function usePreferencesStore(deps?: PreferencesStoreDependencies) {
         candidates.length === 0
           ? { status: 'empty', candidates: [] }
           : { status: 'idle', candidates },
+      locationSearchPending: false,
     })
+  }
+
+  async function searchLocations(): Promise<void> {
+    const before = stateRef.current
+    const query = before.draft.locationQuery.trim()
+    if (!validateLocationQuery(query)) {
+      abandonPendingSearch()
+      commit({
+        ...before,
+        errors: { locationQuery: 'validation.locationQueryInvalid' },
+        locationStatus: { status: 'idle', candidates: [] },
+        locationSearchPending: false,
+      })
+      return
+    }
+
+    if (!resolver) {
+      abandonPendingSearch()
+      commit({
+        ...before,
+        locationStatus: {
+          status: 'error',
+          code: 'LOCATION_SERVICE_UNAVAILABLE',
+          candidates: [],
+        },
+        locationSearchPending: false,
+      })
+      return
+    }
+
+    if (searchIntentRef.current) return
+
+    const activeResolver = resolver
+    const language = resolution.language
+    const currentReadiness = readinessRef.current
+
+    searchGenerationRef.current += 1
+    const generation = searchGenerationRef.current
+
+    if (currentReadiness.status === 'disabled') {
+      commit({
+        ...before,
+        errors: {},
+        locationStatus: { status: 'loading', candidates: [] },
+        locationSearchPending: false,
+      })
+      await executeLocationSearch(query, language, generation, activeResolver)
+      return
+    }
+
+    searchSequenceRef.current += 1
+    const intentId = `location-search:${searchSequenceRef.current}:${language}`
+    const intent: LocationSearchIntent = {
+      id: intentId,
+      kind: 'location-search',
+      query,
+      language,
+      surface: 'settings',
+    }
+    const entry: {
+      id: string
+      abandon: () => void
+      generation: number
+    } = {
+      id: intentId,
+      abandon: () => undefined,
+      generation,
+    }
+    searchIntentRef.current = entry
+    searchGenerationRef.current = generation
+    commit({
+      ...before,
+      errors: {},
+      locationStatus: { status: 'loading', candidates: [] },
+      locationSearchPending: true,
+    })
+
+    const abandon = currentReadiness.registerIntent(intent, () => {
+      if (!aliveRef.current || generation !== searchGenerationRef.current) {
+        return
+      }
+      if (searchIntentRef.current?.id !== intentId) return
+      searchIntentRef.current = null
+      void executeLocationSearch(query, language, generation, activeResolver)
+    })
+    entry.abandon = abandon
   }
 
   function selectLocation(candidate: LocationCandidate): boolean {
@@ -434,6 +548,7 @@ export function usePreferencesStore(deps?: PreferencesStoreDependencies) {
   }
 
   function cancelDraft(): void {
+    abandonPendingSearch()
     const before = stateRef.current
     const draft = toDraft(before.applied)
     commit({
@@ -442,6 +557,7 @@ export function usePreferencesStore(deps?: PreferencesStoreDependencies) {
       localDraft: false,
       errors: {},
       locationStatus: { status: 'idle', candidates: [] },
+      locationSearchPending: false,
     })
   }
 

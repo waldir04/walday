@@ -32,7 +32,8 @@ export function useWeatherAnnouncements(
   options: WeatherAnnouncementOptions,
 ): string | null {
   const { state, isManualRefreshing, manualRefreshOutcome, locale } = options
-  const { t } = useTranslation('home')
+  const { t, i18n } = useTranslation('home')
+  const { t: tCommon } = useTranslation('common')
   const [message, setMessage] = useState<string | null>(null)
   const signatureRef = useRef<string | null>(null)
 
@@ -48,6 +49,12 @@ export function useWeatherAnnouncements(
         return next.coverage
           ? t('weather.announce.coverageUnavailable')
           : t('weather.announce.unavailable')
+      case 'waking':
+        return `${tCommon('weatherReadiness.wakingTitle')} ${tCommon('weatherReadiness.wakingBody')}`
+      case 'failed':
+        return tCommon('weatherReadiness.failure')
+      case 'offline':
+        return `${tCommon('weatherReadiness.offlineTitle')} ${tCommon('weatherReadiness.offlineBody')}`
       case 'ready':
         return next.freshness.isOutdated
           ? t('weather.announce.outdated', {
@@ -58,13 +65,13 @@ export function useWeatherAnnouncements(
   }
 
   useEffect(() => {
-    const signature = stateSignature(state)
+    const signature = `${stateSignature(state)}:${i18n.resolvedLanguage ?? i18n.language}`
     if (signatureRef.current === signature) return
     signatureRef.current = signature
     setMessage(messageForState(state))
-    // messageForState depends on t and locale, both stable for a state change.
+    // messageForState depends on t, tCommon and locale, both stable for a state change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state, locale, t])
+  }, [state, locale, t, tCommon, i18n.resolvedLanguage, i18n.language])
 
   useEffect(() => {
     if (isManualRefreshing) {

@@ -11,6 +11,7 @@ import type { WeatherCardState } from '@/features/weather'
 import { formatWholePercent } from '@/shared/lib/numberFormat'
 import { Link } from '@/shared/ui/Link'
 import { Button } from '@/shared/ui/Button'
+import { WeatherReadinessNotice } from '@/shared/ui/WeatherReadinessNotice'
 import { CONDITION_ICONS, conditionBadgeTone } from './conditionPresentation'
 import { WeatherForecastList } from './WeatherForecastList'
 
@@ -131,6 +132,23 @@ export function WeatherCard({
             {t('weather.invalidLocationAction')}
           </Link>
         </p>
+      </section>
+    )
+  }
+
+  if (
+    state.status === 'waking' ||
+    state.status === 'failed' ||
+    state.status === 'offline'
+  ) {
+    return (
+      <section
+        aria-labelledby="weather-heading"
+        aria-busy={state.status === 'waking' ? 'true' : undefined}
+        className="space-y-3 rounded-2xl border border-border bg-surface p-5"
+      >
+        {heading}
+        <WeatherReadinessNotice state={state.status} onRetry={onRetry} />
       </section>
     )
   }

@@ -69,5 +69,13 @@
   "languageNames": {
     "en": "English",
     "es": "Español"
+  },
+  "weatherReadiness": {
+    "wakingTitle": "Walday's weather service is starting up",
+    "wakingBody": "This can take up to a minute after a period of inactivity. You can keep using the rest of Walday in the meantime.",
+    "failure": "The weather service didn't finish starting. You can try again when you're ready.",
+    "offlineTitle": "You're offline",
+    "offlineBody": "Weather data can't load without a connection. Reconnect, then try again. Your tasks and settings still work.",
+    "retry": "Try again"
   }
 }
