@@ -6,10 +6,32 @@ branch_numbering: sequential
 
 # Optional branch name template. Leave empty for the default "{number}-{slug}".
 # Supported tokens: {author}, {app}, {number}, {slug}
-# {slug} must not appear before {number}; final path segment must start with {number}-.
+# Template constraints enforced by the git extension:
+#   - the template must include {number};
+#   - {slug} must not appear before {number};
+#   - the final path segment must start with {number}-.
 # Example for monorepos: "{author}/{app}/{number}-{slug}"
-branch_template: ""
+# This template statically selects the canonical "feature/" prefix, for example
+# feature/013-branch-governance. Static templates cannot choose a prefix
+# dynamically by change type; contributors creating bugfix/, hotfix/, chore/,
+# docs/, refactor/, test/, or release/ work choose that prefix manually (for
+# example with the extension's GIT_BRANCH_NAME override or normal Git).
+branch_template: "feature/{number}-{slug}"
 
+# Canonical branch naming policy (see docs/release-management.md):
+# Format: <prefix>/<kebab-case-description>
+# Allowed prefixes: feature/ (alias feat/), bugfix/ (alias fix/), hotfix/,
+# chore/, docs/, refactor/, test/, release/; feature/ and bugfix/ are the
+# recommended canonical spellings.
+# Slug: ^[a-z0-9]+(?:-[a-z0-9]+)*$ (lowercase letters, digits, single hyphens;
+# no spaces, underscores, uppercase, double/trailing slashes, or leading,
+# trailing, or consecutive hyphens).
+# Reserved branches: main, develop,
+# release-please--branches--main--components--frontend,
+# release-please--branches--main--components--backend.
+# Legacy branches are exempt and never renamed or deleted; branch prefixes do
+# not replace Conventional Commits for commit messages or pull request titles.
+#
 # Optional shorthand namespace. Leave empty to use branch_template/default behavior.
 # Example: "features/{app}" expands to "features/{app}/{number}-{slug}"
 branch_prefix: ""
