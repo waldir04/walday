@@ -80,7 +80,10 @@ export function WeatherForecastList({
   const hintId = 'hourly-forecast-hint'
 
   return (
-    <section aria-labelledby="hourly-forecast-heading" className="space-y-2">
+    <section
+      aria-labelledby="hourly-forecast-heading"
+      className="space-y-2 border-t border-border/60 pt-4"
+    >
       <h3
         id="hourly-forecast-heading"
         className="text-body font-semibold text-text"
@@ -94,23 +97,31 @@ export function WeatherForecastList({
         </p>
       ) : null}
 
-      <ol
-        ref={rowRef}
-        tabIndex={0}
-        aria-labelledby="hourly-forecast-heading"
-        aria-describedby={isOverflowing ? hintId : undefined}
-        onKeyDown={handleKeyDown}
-        className="flex min-w-0 max-w-full items-stretch gap-2 overflow-x-auto overscroll-x-contain rounded-control outline-none ring-focus ring-offset-2 ring-offset-surface focus-visible:ring-2"
-      >
-        {hours.map((hour) => (
-          <HourlyForecastCard
-            key={hour.timeMs}
-            hour={hour}
-            unit={unit}
-            locale={locale}
+      <div className="relative">
+        <ol
+          ref={rowRef}
+          tabIndex={0}
+          aria-labelledby="hourly-forecast-heading"
+          aria-describedby={isOverflowing ? hintId : undefined}
+          onKeyDown={handleKeyDown}
+          className="flex min-w-0 max-w-full snap-x snap-mandatory items-stretch gap-2 overflow-x-auto overscroll-x-contain rounded-control outline-none ring-focus ring-offset-2 ring-offset-surface focus-visible:ring-2"
+        >
+          {hours.map((hour) => (
+            <HourlyForecastCard
+              key={hour.timeMs}
+              hour={hour}
+              unit={unit}
+              locale={locale}
+            />
+          ))}
+        </ol>
+        {isOverflowing ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 w-10 rounded-r-control bg-gradient-to-l from-surface to-transparent"
           />
-        ))}
-      </ol>
+        ) : null}
+      </div>
     </section>
   )
 }
