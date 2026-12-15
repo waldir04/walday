@@ -3,7 +3,10 @@ services:
     name: walday
     runtime: node
     rootDir: backend
-    buildCommand: npm ci && npm run build
+    # NODE_ENV=production makes npm omit devDependencies by default; include
+    # devDependencies so the TypeScript compiler required by `npm run build` is
+    # installed during the Render build.
+    buildCommand: npm ci --include=dev && npm run build && npm prune --omit=dev
     startCommand: npm start
     healthCheckPath: /api/health
     autoDeploy: false

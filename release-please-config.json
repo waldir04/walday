@@ -21,8 +21,7 @@
       "release-as": "1.0.0"
     },
     "backend": {
-      "release-type": "node",
-      "release-as": "1.0.0"
+      "release-type": "node"
     }
   }
 }
