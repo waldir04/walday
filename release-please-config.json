@@ -17,8 +17,7 @@
   ],
   "packages": {
     "frontend": {
-      "release-type": "node",
-      "release-as": "1.0.0"
+      "release-type": "node"
     },
     "backend": {
       "release-type": "node"

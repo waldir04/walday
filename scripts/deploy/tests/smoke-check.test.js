@@ -87,6 +87,26 @@ test('frontend smoke fails when hashed asset has weak cache or missing file', ()
   assert.equal(weakCache.pass, false);
   assert.ok(failedNames(weakCache).includes('frontend-asset-cache'));
 
+  const conflictingCache = evaluateFrontendSmoke(
+    createFrontendSmokeFacts({
+      assets: [
+        {
+          path: '/assets/index-abc123.js',
+          response: createHttpResponse({
+            headers: {
+              'Content-Type': 'application/javascript',
+              'Cache-Control':
+                'public, max-age=31536000, immutable, no-cache, must-revalidate',
+            },
+            body: 'https://api.example.com',
+          }),
+        },
+      ],
+    }),
+  );
+  assert.equal(conflictingCache.pass, false);
+  assert.ok(failedNames(conflictingCache).includes('frontend-asset-cache'));
+
   const missingAsset = evaluateFrontendSmoke(
     createFrontendSmokeFacts({ assets: [] }),
   );

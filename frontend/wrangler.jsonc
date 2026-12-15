@@ -3,9 +3,11 @@
   // Owner-managed identifiers (account ID, custom domains) are configured
   // outside the repository; no secrets or preview configuration live here.
   "name": "walday",
+  "main": "./worker.js",
   "compatibility_date": "2026-12-14",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "not_found_handling": "single-page-application"
   }
 }

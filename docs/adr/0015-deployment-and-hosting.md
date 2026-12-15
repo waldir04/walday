@@ -25,8 +25,9 @@ contract without exposing secrets to the browser bundle or logs.
 
 - **Frontend:** Cloudflare Workers with static assets, configured by versioned
   `frontend/wrangler.jsonc` (`assets.directory: "./dist"`,
-  `assets.not_found_handling: "single-page-application"`). No custom Worker
-  runtime script and no secrets are committed.
+  `assets.not_found_handling: "single-page-application"`, `assets.binding:
+  "ASSETS"`) with a minimal `frontend/worker.js` entry that forwards requests to
+  the assets binding. No secrets are committed.
 - **Backend:** A Render Web Service declared by repository-root `render.yaml`
   (`rootDir: backend`, `runtime: node`, Node.js 24 from `.nvmrc`,
   `npm ci --include=dev && npm run build && npm prune --omit=dev` because
@@ -48,10 +49,13 @@ contract without exposing secrets to the browser bundle or logs.
   secret access. Render uses it as the promotion health check; non-200,
   timeout, or invalid body prevents promotion and keeps the previous deployment
   serving.
-- `frontend/public/_headers` serves `/assets/*` with
-  `Cache-Control: public, max-age=31536000, immutable` and HTML/SPA fallback
-  with `Cache-Control: no-cache, must-revalidate`. The immutable asset rule is
-  ordered first so it wins for hashed assets.
+- `frontend/public/_headers` serves HTML/SPA fallback with
+  `Cache-Control: no-cache, must-revalidate`, then overrides `/assets/*` using
+  `! Cache-Control` and `Cache-Control: public, max-age=31536000, immutable`.
+  Cloudflare joins headers from all matching rules, so the narrow rule is placed
+  after the catch-all rule and detaches the inherited Cache-Control first. The
+  frontend smoke check rejects hashed assets with conflicting revalidation
+  directives.
 - `NODE_ENV=production` activates strict backend configuration validation:
   exactly one exact HTTPS `CORS_ALLOWED_ORIGINS` origin (rejecting empty,
   multiple, wildcard, non-HTTPS, path/query/hash/userinfo, trailing slash,
@@ -173,8 +177,9 @@ configured outside the repository and never claimed as automated.
 - **Preview deployments:** preview environments, hosts, workflows, and origins
   are out of scope and rejected to keep production-only credentials and CORS
   simple and safe.
-- **Custom Worker fetch handler for SPA fallback:** unnecessary runtime code
-  duplicating built-in static-asset SPA handling.
+- **Full custom Worker fetch handler for SPA fallback:** rejected because it
+  duplicates built-in static-asset SPA handling; only a minimal asset-forwarding
+  entry is kept to ensure deploys replace any pre-existing Worker script.
 - **Runtime-only frontend env validation:** a broken/insecure build could be
   published before failing, so production builds fail before writing `dist`.
 - **New deployment runtime dependency:** dependency-free Node.js ESM tooling
