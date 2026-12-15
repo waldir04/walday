@@ -323,9 +323,10 @@ cp backend/.env.example backend/.env
 
 In production (`NODE_ENV=production`), backend startup fails fast unless
 `CORS_ALLOWED_ORIGINS` is a single exact HTTPS origin (no wildcard, multiple,
-localhost, preview host, path, query, hash, userinfo, or trailing slash) and
-`TRUST_PROXY=true`. See `backend/.env.example` for the authoritative documented
-list.
+localhost, preview-labelled host, path, query, hash, userinfo, or trailing
+slash) and `TRUST_PROXY=true`. Exact Cloudflare default origins such as
+`https://walday.<subdomain>.workers.dev` are accepted. See
+`backend/.env.example` for the authoritative documented list.
 
 ### 4. Set up the database
 

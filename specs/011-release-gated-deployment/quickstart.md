@@ -32,7 +32,7 @@ Expected:
 - Start the backend with default dev config (`npm --prefix backend run dev`) and request `GET /api/health`.
   - Expected: HTTP `200`, `Content-Type: application/json`, body `{"status":"ok"}`, `Cache-Control: no-store`; no Open-Meteo call is made.
 - Validate production config fail-fast (e.g., start with `NODE_ENV=production` and inspect startup/test behavior):
-  - Missing/empty `CORS_ALLOWED_ORIGINS`, `CORS_ALLOWED_ORIGINS=*`, multiple comma-separated origins, `http://` origin, localhost origin, preview host, or `TRUST_PROXY=false`: startup/config validation fails before serving, error mentions variable/issue without echoing values.
+  - Missing/empty `CORS_ALLOWED_ORIGINS`, `CORS_ALLOWED_ORIGINS=*`, multiple comma-separated origins, `http://` origin, localhost origin, preview-labelled host, or `TRUST_PROXY=false`: startup/config validation fails before serving, error mentions variable/issue without echoing values.
   - Single exact HTTPS frontend origin with `TRUST_PROXY=true`: starts successfully.
   - Allowed origin request returns exact `Access-Control-Allow-Origin` and `Vary: Origin`; unknown/localhost origin returns no allow-origin header and `Vary: Origin` remains.
 
