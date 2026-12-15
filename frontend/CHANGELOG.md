@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1](https://github.com/waldir04/walday/compare/frontend-v1.0.0...frontend-v1.0.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **frontend:** serve SPA assets reliably after Cloudflare deploy ([#11](https://github.com/waldir04/walday/issues/11)) ([3dffc93](https://github.com/waldir04/walday/commit/3dffc93783ee3e033191e36e5e8494f72e429e43))
+* **frontend:** serve SPA assets reliably after Cloudflare deploy ([#11](https://github.com/waldir04/walday/issues/11)) ([842d474](https://github.com/waldir04/walday/commit/842d474b3ad4df7b9a2b9411b33673ba1a49f58c))
+
 ## 1.0.0 (2026-12-15)
 
 
