@@ -204,6 +204,9 @@ describe('overflow hint (US2)', () => {
 
     expect(screen.queryByText(HINT_TEXT)).toBeNull()
     expect(row()).not.toHaveAttribute('aria-describedby')
+    expect(
+      row().parentElement?.querySelector('div[aria-hidden="true"]'),
+    ).toBeNull()
   })
 
   it('shows a static hint and describes the row when content overflows', () => {
@@ -214,6 +217,10 @@ describe('overflow hint (US2)', () => {
     expect(hint.tagName).toBe('P')
     expect(hint).toHaveAttribute('id', 'hourly-forecast-hint')
     expect(row()).toHaveAttribute('aria-describedby', 'hourly-forecast-hint')
+
+    const fade = row().parentElement?.querySelector('div[aria-hidden="true"]')
+    expect(fade).toHaveClass('pointer-events-none')
+    expect(fade).toHaveClass('bg-gradient-to-l')
   })
 
   it('removes the hint when the content later fits', () => {
@@ -237,6 +244,9 @@ describe('overflow hint (US2)', () => {
 
     expect(screen.queryByText(HINT_TEXT)).toBeNull()
     expect(row()).not.toHaveAttribute('aria-describedby')
+    expect(
+      row().parentElement?.querySelector('div[aria-hidden="true"]'),
+    ).toBeNull()
   })
 
   it('renders no row and no hint when there are zero hours', () => {
@@ -355,9 +365,15 @@ describe('card geometry (US2)', () => {
 
     const condition = within(card).getByText('Parcialmente nublado')
     expect(condition).toHaveClass('break-words')
+    expect(condition).toHaveClass('line-clamp-2')
+
+    const conditionRow = condition.closest('p')
+    expect(conditionRow).toHaveClass('min-h-10')
+    expect(conditionRow?.querySelector('svg')).toBeNull()
 
     const hour = card.querySelector('p')
     expect(hour).toHaveClass('tabular-nums')
+    expect(hour?.parentElement?.querySelector('svg')).not.toBeNull()
   })
 })
 
