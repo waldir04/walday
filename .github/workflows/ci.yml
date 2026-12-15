@@ -23,6 +23,7 @@ jobs:
       - run: npm ci --prefix backend
       - run: npm run test:release
       - run: npm run test:deploy
+      - run: npm run test:governance
       - run: npm run lint
       - run: npm run format:check
       - run: npm run typecheck:backend

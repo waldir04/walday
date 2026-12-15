@@ -34,3 +34,46 @@ export type {
   WeatherStorageLike,
   WriteSnapshotContext,
 } from './model/storage'
+export { WeatherReadinessProvider } from './model/readiness/WeatherReadinessProvider'
+export type { WeatherReadinessProviderProps } from './model/readiness/WeatherReadinessProvider'
+export { useWeatherReadiness } from './model/readiness/useWeatherReadiness'
+export type {
+  UseWeatherReadinessResult,
+  WeatherReadinessContextValue,
+} from './model/readiness/useWeatherReadiness'
+export { createHealthClient } from './model/readiness/healthClient'
+export type {
+  HealthClient,
+  HealthClientOptions,
+  HealthProbeHandle,
+  HealthProbeInput,
+} from './model/readiness/healthClient'
+export {
+  classifyHealthFailure,
+  classifyHealthResponse,
+  healthyHealthBodySchema,
+} from './model/readiness/classify'
+export type { HealthResponseObservation } from './model/readiness/classify'
+export { computeBackoffDelayMs } from './model/readiness/backoff'
+export { createBrowserConnectivity } from './model/readiness/connectivity'
+export type { ConnectivityAdapter } from './model/readiness/connectivity'
+export { createReadinessStateMachine } from './model/readiness/stateMachine'
+export type {
+  ProbeHandle,
+  ProbeRequest,
+  ReadinessStateMachine,
+  ReadinessStateMachineOptions,
+} from './model/readiness/stateMachine'
+export type {
+  ActiveProbe,
+  ConnectivityState,
+  LocationSearchIntent,
+  PendingBackendIntent,
+  ReadinessCycle,
+  ReadinessMachineSnapshot,
+  ReadinessOutcome,
+  ReadinessState,
+  ReadinessStatus,
+  WeatherSnapshotIntent,
+  WeatherSnapshotTrigger,
+} from './model/readiness/types'

@@ -29,7 +29,8 @@
     "build": "npm --prefix frontend run build && npm --prefix backend run build",
     "build:frontend": "npm --prefix frontend run build",
     "build:backend": "npm --prefix backend run build",
-    "prepare": "husky"
+    "prepare": "husky",
+    "test:governance": "node --test scripts/governance/tests/*.test.js"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.8.1",

@@ -95,6 +95,67 @@ release automation reads.
   keep versions, lockfiles, and changelogs aligned. It is a recommendation, not
   a release gate.
 
+### Automated source-branch validation
+
+The read-only `Validate PR Source Branch` workflow
+(`.github/workflows/pr-source-branch.yml`) enforces this rule on pull request
+events `opened`, `reopened`, `edited`, and `synchronize`.
+
+- Pull requests targeting `main` pass only from exactly `develop`,
+  `release-please--branches--main--components--frontend`, or
+  `release-please--branches--main--components--backend`.
+- Matching is exact and case-sensitive with no normalization; any other,
+  empty, case, whitespace, prefix/suffix, or fork variant targeting `main` fails
+  closed with an error naming the invalid source and target relationship.
+- Pull requests targeting `develop` pass with a notice that the source
+  restriction applies only to pull requests targeting `main`.
+- Other or empty bases pass with an explicit notice stating the restriction
+  applies to pull requests targeting `main`.
+- The workflow uses only `contents: read`, with no checkout, no marketplace
+  actions, no network calls, no dependency installs, no write permissions, no
+  App token, no secrets, and no pull request mutations. Branch values are
+  passed through `env:` only and escaped in workflow-command output.
+
+Its exact check name is `Validate PR Source Branch`. Existing checks `build`,
+`Validate PR title`, and `Release bootstrap check` retain their names and
+behavior, and no duplicate source-branch check is introduced.
+
+### Branch naming policy
+
+New human-created branches use `<prefix>/<kebab-case-description>`.
+
+- **Allowed prefixes:** `feature/` (alias `feat/`), `bugfix/` (alias `fix/`),
+  `hotfix/`, `chore/`, `docs/`, `refactor/`, `test/`, and `release/`.
+  `feature/` and `bugfix/` are the recommended canonical spellings; `feat/` and
+  `fix/` are accepted aliases.
+- **Slug rules:** after the prefix, use only lowercase letters (`a-z`), digits
+  (`0-9`), and hyphens matching `^[a-z0-9]+(?:-[a-z0-9]+)*$`. Spaces,
+  underscores, uppercase letters, double slashes, trailing slashes,
+  leading/trailing hyphens, and consecutive hyphens are forbidden.
+- **Valid examples:** `feature/012-task-reminders`,
+  `bugfix/045-fix-agenda-timezone`, and `docs/013-update-release-runbook`.
+- **Reserved branches (exempt):** `main`, `develop`,
+  `release-please--branches--main--components--frontend`, and
+  `release-please--branches--main--components--backend`. These are reserved and
+  are not subject to the `<prefix>/<slug>` format.
+- **Legacy exemption:** branches created before this policy remain valid and are
+  never renamed or deleted by automation.
+- **Conventional Commits independence:** branch prefixes never replace
+  Conventional Commits. Commit messages and pull request titles remain governed
+  by `commitlint.config.js` and the `Validate PR title` check.
+- **Release process boundary:** `hotfix/` and `release/` are branch-name
+  namespaces for new human work only. They do not introduce a hotfix branch
+  workflow, release branch, prerelease channel, or change to release/deployment
+  automation.
+- **Spec Kit template:** `.specify/extensions/git/git-config.yml` sets
+  `branch_template: "feature/{number}-{slug}"`, using the supported tokens
+  `{author}`, `{app}`, `{number}`, and `{slug}`. The template must include
+  `{number}`, `{slug}` must not appear before `{number}`, and the final path
+  segment must start with `{number}-`. The template statically selects the
+  canonical `feature/` prefix; it cannot dynamically choose a prefix by change
+  type, so contributors creating other change types choose the documented prefix
+  manually (or via the extension's `GIT_BRANCH_NAME` override).
+
 ### Why the merge commit preserves attribution
 
 Squash-merging a topic pull request makes its title the commit subject read by
@@ -115,8 +176,8 @@ touches. The merge commit itself is not a release entry.
 4. Review the proposed version, changelog, package version, lockfile, and
    manifest entry.
 5. Confirm the required checks pass (`build`, `Validate PR title`,
-   `Release bootstrap check`), then **merge the Release Pull Request with a merge
-   commit**.
+   `Validate PR Source Branch`, `Release bootstrap check`), then **merge the
+   Release Pull Request with a merge commit**.
 6. Release Please creates exactly one component tag and one published release
    for that package and updates only that package's artifacts.
 7. Back-merge `main` into `develop` to align versions and changelogs.
@@ -409,7 +470,9 @@ Configure these in GitHub and the provider dashboards by a repository owner:
   `build`, `Validate PR title`, and `Release bootstrap check`. `Validate PR title`
   enforces on `develop` and reports success with a notice on other bases;
   `Release bootstrap check` applies to pull requests targeting both branches.
-  The reviewer count is an owner choice.
+  On `main`, also require `Validate PR Source Branch`, which applies to pull
+  requests targeting `main` and reports success with a notice on `develop` and
+  other bases. The reviewer count is an owner choice.
 - **Tag rulesets:** protect `frontend-v*` and `backend-v*` from updates and
   deletion, while allowing creation by the release App.
 - **`main` merge policy:** allow merge commits and forbid auto-merge.
@@ -417,10 +480,15 @@ Configure these in GitHub and the provider dashboards by a repository owner:
   the actions in use (`actions/checkout`, `actions/setup-node`,
   `actions/create-github-app-token`, `googleapis/release-please-action`), plus
   the pinned Wrangler CLI used by `Deploy`.
-- **Develop-only source rule:** document and enforce that every human pull
-  request to `main` comes from `develop`, with the two Release Please head
-  branches as the only exceptions. This feature does not add an automated
-  source-branch validation workflow.
+- **Source-branch validation required check:** repository files provide the
+  automated read-only `Validate PR Source Branch` workflow and offline tests,
+  enforcing that pull requests targeting `main` come only from `develop` or the
+  two exact Release Please head branches. Selecting `Validate PR Source Branch`
+  as a required check on `main`, configuring branch protection/rulesets, and
+  selecting reviewers remain owner-only GitHub settings. Existing checks
+  `build`, `Validate PR title`, and `Release bootstrap check` keep their names
+  and behavior; no duplicate source-branch check is configured by repository
+  files.
 - **Protected deployment environments:** create `production-frontend` and
   `production-backend` in GitHub with required human reviewers and deployment
   restricted to `main`. Never enable auto-approval or bypass. Store the

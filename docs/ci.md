@@ -10,6 +10,7 @@ the repository; see [Release Management](./release-management.md#owner-only-sett
 | Workflow | File | Trigger | Purpose |
 | --- | --- | --- | --- |
 | `CI` | `.github/workflows/ci.yml` | `push` to `main`/`develop`, `pull_request` | Lint, format check, typecheck, tests, coverage, build, and release tooling tests. |
+| `Validate PR Source Branch` | `.github/workflows/pr-source-branch.yml` | `pull_request` types `opened`, `reopened`, `edited`, `synchronize` | Restrict pull requests targeting `main` to `develop` and the two exact Release Please head branches. |
 | `Validate PR title` | `.github/workflows/pr-title.yml` | `pull_request` types `opened`, `reopened`, `edited`, `synchronize` | Enforce the Conventional Commits title grammar on `develop` pull requests. |
 | `Release bootstrap check` | `.github/workflows/release-bootstrap.yml` | `pull_request` types `opened`, `reopened`, `edited`, `synchronize` | Fail closed when a bootstrap pin coexists with its component tag. |
 | `Release` | `.github/workflows/release-please.yml` | `push` to `main`, `workflow_dispatch` on `main` | Run Release Please in manifest mode. |
@@ -35,17 +36,48 @@ Steps, in order:
 4. `npm run test:deploy` — dependency-free `node:test` suites for release
    verification, smoke-check rules, and deployment workflow/config contracts,
    offline and write-free.
-5. `npm run lint`.
-6. `npm run format:check`.
-7. `npm run typecheck:backend` — checks backend `src`, `tests`, and
+5. `npm run test:governance` — offline, write-free `node:test` suites for the
+   pull-request source-branch decision script and workflow contract.
+6. `npm run lint`.
+7. `npm run format:check`.
+8. `npm run typecheck:backend` — checks backend `src`, `tests`, and
    `vitest.config.ts`. The frontend typecheck is covered by its build
    (`tsc -b`).
-8. `npm run test:coverage` — runs the frontend and backend suites once with
+9. `npm run test:coverage` — runs the frontend and backend suites once with
    coverage thresholds. No separate `npm run test` step.
-9. `npm run build` — frontend `tsc -b && vite build` and backend
+10. `npm run build` — frontend `tsc -b && vite build` and backend
    `tsc -p tsconfig.build.json`. The CI build step supplies a public non-secret
    `VITE_API_BASE_URL` placeholder (`https://api.example.com`) for this offline
    production-build check; no secret is present.
+
+## `Validate PR Source Branch`
+
+- **Check name:** `Validate PR Source Branch` (exact job and workflow name).
+- **Workflow:** `.github/workflows/pr-source-branch.yml`.
+- **Events:** pull request `opened`, `reopened`, `edited`, `synchronize`; no
+  other triggers.
+- **Decision matrix:**
+  - Pull requests targeting `main` pass only when the head is exactly `develop`,
+    `release-please--branches--main--components--frontend`, or
+    `release-please--branches--main--components--backend`.
+  - Any other head targeting `main`, including empty, case, whitespace,
+    prefix/suffix, or fork variants, fails closed with an `::error::` naming the
+    invalid source and target relationship.
+  - Pull requests targeting `develop` pass with an `::notice::` that the source
+    restriction applies to pull requests targeting `main`.
+  - Other or empty bases pass with an explicit `::notice::` stating the
+    restriction applies to pull requests targeting `main`.
+- **Matching:** exact, case-sensitive full branch-name comparison with no
+  normalization; same rule for same-repository and fork pull requests.
+- **Permissions and side effects:** read-only `contents: read`; the single
+  inline Bash step uses no checkout, no marketplace actions, no network calls,
+  no dependency installs, no App token, no secrets, and no pull request edits,
+  approvals, comments, or merges. Branch values are passed through `env:` only
+  and escaped in workflow-command output.
+- **Required-check boundary:** this check applies to pull requests targeting
+  `main` (success-with-notice on `develop`/other bases). Enabling it as a
+  required status check on `main`, configuring branch protection/rulesets, and
+  selecting reviewers are owner-only GitHub settings, not repository automation.
 
 ## `Validate PR title`
 
@@ -141,29 +173,59 @@ are **owner-only external settings**. They are documented in
 [Release Management](./release-management.md#owner-only-settings) and are not
 created or changed by repository files.
 
+## Branch naming policy
+
+New human-created branches use `<prefix>/<kebab-case-description>`. Allowed
+prefixes are `feature/` (alias `feat/`), `bugfix/` (alias `fix/`), `hotfix/`,
+`chore/`, `docs/`, `refactor/`, `test/`, and `release/`, with `feature/` and
+`bugfix/` the recommended canonical spellings. Slugs match
+`^[a-z0-9]+(?:-[a-z0-9]+)*$` (lowercase letters, digits, and hyphens; no
+spaces, underscores, uppercase letters, double slashes, trailing slashes, or
+leading/trailing/consecutive hyphens). Valid examples include
+`feature/012-task-reminders`, `bugfix/045-fix-agenda-timezone`, and
+`docs/013-update-release-runbook`.
+
+Reserved branches `main`, `develop`,
+`release-please--branches--main--components--frontend`, and
+`release-please--branches--main--components--backend` are exempt; branches
+created before the policy are legacy and never renamed or deleted. Branch prefixes do not replace Conventional Commits for
+commit messages or pull request titles. Spec Kit's tracked template
+`feature/{number}-{slug}` (tokens `{author}`, `{app}`, `{number}`, `{slug}`)
+cannot choose a prefix dynamically by change type; contributors choose other
+prefixes manually (or via `GIT_BRANCH_NAME`). See
+[Release Management](./release-management.md#branch-naming-policy).
+
 ## Required checks
 
 | Check | Applies to | Events |
 | --- | --- | --- |
 | `build` | All pushes and pull requests | `push`, `pull_request` |
+| `Validate PR Source Branch` | Pull requests targeting `main` (success-with-notice on `develop` and other bases) | `pull_request` `opened`, `reopened`, `edited`, `synchronize` |
 | `Validate PR title` | Pull requests targeting `develop` (success-with-notice elsewhere) | `pull_request` `opened`, `reopened`, `edited`, `synchronize` |
 | `Release bootstrap check` | Pull requests targeting `develop` and `main` | `pull_request` `opened`, `reopened`, `edited`, `synchronize` |
 
-Selecting these checks as required, and configuring branch protection, is an
-owner-only GitHub setting. It is documented in
+Selecting these checks as required, enabling `Validate PR Source Branch` as
+required on `main`, and configuring branch protection/rulesets are owner-only
+GitHub settings. They are documented in
 [Release Management](./release-management.md#owner-only-settings), not automated
-by the repository.
+by repository files. The check applies to pull requests targeting `main`;
+workflow runs for `develop` and other bases succeed with a notice, so configure
+the required check for `main`.
 
 ## Troubleshooting required checks
 
 A required status check must match the name of a job that a workflow actually
-runs. This repository produces `build`, `Validate PR title`, and
-`Release bootstrap check` for pull requests. If branch protection requires any
-other name — for example `Frontend checks`, `Backend checks`, or
-`Branch name validation` — that check never reports and the pull request stays
-blocked even though CI is healthy. Configure only the checks listed above, or
-add a separate, approved CI feature before requiring new names.
+runs. This repository produces `build`, `Validate PR Source Branch`,
+`Validate PR title`, and `Release bootstrap check` for pull requests. If branch
+protection requires any other name — for example `Frontend checks`,
+`Backend checks`, or `Branch name validation` — that check never reports and
+the pull request stays blocked even though CI is healthy. Configure only the
+checks listed above, or add a separate, approved CI feature before requiring
+new names.
 
-Branch-name and source-branch rules are currently owner-enforced, as described
-in [Release Management](./release-management.md#branch-and-merge-policy); they
-are not automated by a repository workflow.
+The PR source-branch restriction is automated by the
+`Validate PR Source Branch` workflow. Selecting that check as required and
+configuring branch protection remain owner-only GitHub settings. The branch
+naming convention is documented guidance for new human work and is not
+retroactively enforced or automated by a repository workflow; see
+[Release Management](./release-management.md#branch-and-merge-policy).

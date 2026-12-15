@@ -3,6 +3,7 @@ import {
   temperatureMeasurement,
   type Conditions,
   type CurrentConditions,
+  type ReadinessStatus,
   type WeatherSnapshot,
 } from '@/entities/weather'
 import type {
@@ -29,6 +30,9 @@ export type WeatherCardState =
   | { status: 'loading' }
   | { status: 'invalid-location' }
   | { status: 'unavailable'; coverage: boolean }
+  | { status: 'waking' }
+  | { status: 'failed' }
+  | { status: 'offline' }
   | {
       status: 'ready'
       locationLabel: string
@@ -51,6 +55,7 @@ export interface PresentationInput {
   error: WeatherFailure | null
   isFetching: boolean
   hasCompletedFetch: boolean
+  readiness?: ReadinessStatus
   now: Date
   locale: string
   timeZone?: string
@@ -75,6 +80,7 @@ export function derivePresentationState(
     error,
     isFetching,
     hasCompletedFetch,
+    readiness = 'disabled',
     now,
     locale,
     timeZone = getDeviceTimeZone(),
@@ -121,20 +127,32 @@ export function derivePresentationState(
     }
   }
 
-  if (data && hasCompletedFetch && isEmptySnapshot(data)) {
-    return { status: 'unavailable', coverage: true }
-  }
-
-  if (isFetching || !hasCompletedFetch) {
+  if (isFetching) {
     return { status: 'loading' }
   }
 
-  if (error) {
-    return { status: 'unavailable', coverage: false }
+  if (hasCompletedFetch) {
+    if (data && isEmptySnapshot(data)) {
+      return { status: 'unavailable', coverage: true }
+    }
+    if (error) {
+      return { status: 'unavailable', coverage: false }
+    }
+    if (data && !usableData) {
+      return { status: 'unavailable', coverage: false }
+    }
   }
 
-  if (data && !usableData) {
-    return { status: 'unavailable', coverage: false }
+  if (
+    readiness === 'waking' ||
+    readiness === 'failed' ||
+    readiness === 'offline'
+  ) {
+    return { status: readiness }
+  }
+
+  if (!hasCompletedFetch) {
+    return { status: 'loading' }
   }
 
   return { status: 'unavailable', coverage: false }

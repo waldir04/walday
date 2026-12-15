@@ -19,4 +19,5 @@ export const queryKeys = {
       providerPlaceId,
       localDate,
     ] as const,
+  weatherReadiness: () => [...queryKeys.scope('weather'), 'readiness'] as const,
 }
